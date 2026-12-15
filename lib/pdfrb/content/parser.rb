@@ -8,7 +8,8 @@ module Pdfrb
     # Reuses +Source::Tokenizer+ for operand lexing (content streams
     # use the same PDF object syntax as COS values).
     #
-    # Each invocation is yielded as `[operator_class, operands]`.
+    # Each invocation is yielded as `[operator_class, operands]`, with
+    # an Operator::Unknown instance in place of unrecognized classes.
     class Parser
       attr_reader :tokenizer
 
@@ -43,7 +44,8 @@ module Pdfrb
           case tok.type
           when :keyword
             op = Pdfrb::Content::Operator[tok.value]
-            yield(op || Pdfrb::Content::Operator::Unknown, operands) if op
+            op ||= Pdfrb::Content::Operator::Unknown.new(tok.value, operands, offset: tok.position)
+            yield op, operands
             operands = []
           when :name
             operands << Pdfrb::Model::Cos::NameEncoding.decode(tok.value)
@@ -193,10 +195,16 @@ module Pdfrb
     end
 
     module Operator
-      # Placeholder for unknown operators (typically private
-      # extensions). The Processor skips these.
+      # Retains private extensions for inspection and warning collection.
       class Unknown < Base
-        def self.name; "??"; end
+        attr_reader :name, :operands, :offset
+
+        def initialize(name, operands, offset: nil)
+          super()
+          @name = name
+          @operands = operands
+          @offset = offset
+        end
       end
     end
   end
