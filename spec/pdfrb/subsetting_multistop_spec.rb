@@ -40,6 +40,57 @@ RSpec.describe "Font subsetting on write" do
     streams = doc.fonts.instance_variable_get(:@font_streams)
     expect(streams).not_to have_key(font)
   end
+
+  context "with a TrueType font program" do
+    let(:ttf_data) do
+      # Three empty glyphs, with H mapped to gid 1: subsetting must
+      # retain .notdef and H while removing the unused third glyph.
+      head = "\x00".b * 54
+      head[18, 2] = [1000].pack("n")
+      hhea = "\x00".b * 36
+      hhea[34, 2] = [3].pack("n")
+      map = Array.new(256, 0)
+      map[0x48] = 1
+      cmap = [0, 1, 3, 1, 12].pack("n4N") +
+        [0, 262, 0].pack("n3") + map.pack("C256")
+
+      Pdfrb::Font::Sfnt.rebuild("\x00\x01\x00\x00".b, {
+        "head" => head, "hhea" => hhea,
+        "maxp" => [0x00010000, 3].pack("Nn") + ("\x00".b * 26),
+        "hmtx" => [500, 0, 500, 0, 500, 0].pack("n6"),
+        "loca" => [0, 6, 12, 18].pack("n4"),
+        "glyf" => "\x00".b * 36, "cmap" => cmap
+      })
+    end
+    let(:font) { doc.fonts.add(StringIO.new(ttf_data)) }
+
+    def written_font_stream
+      resource = font
+      font_ref = doc.pages.pages_root.value[:Resources][:Font][resource]
+      io = StringIO.new
+      doc.write(io: io)
+      back = Pdfrb.parse(io.string)
+      descriptor = back.object(back.object(font_ref).value[:FontDescriptor])
+      back.object(descriptor.value[:FontFile2])
+    end
+
+    it "writes Length1 as the decoded subset size" do
+      doc.pages.first.canvas.text("H", at: [72, 720], font: font, size: 24)
+      stream = written_font_stream
+      subset = stream.decoded_stream
+
+      expect(subset.bytesize).to be < ttf_data.bytesize
+      expect(Pdfrb::Font::TrueType::File.new(subset).num_glyphs).to eq(2)
+      expect(stream.value[:Length1]).to eq(subset.bytesize)
+    end
+
+    it "keeps Length1 and the full program when the font is unused" do
+      stream = written_font_stream
+
+      expect(stream.decoded_stream).to eq(ttf_data)
+      expect(stream.value[:Length1]).to eq(ttf_data.bytesize)
+    end
+  end
 end
 
 RSpec.describe "Multi-stop gradient support" do
