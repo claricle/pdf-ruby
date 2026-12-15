@@ -5,6 +5,7 @@ on:
     paths:
       - "lib/**"
       - "spec/fuzz/**"
+      - "spec/pdfrb/fuzz/**"
       - "spec/support/**"
       - "Gemfile"
       - "pdfrb.gemspec"
@@ -21,6 +22,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
+      PDFRB_FUZZ_SEED: "1018"
       PDFRB_RESOURCE_SEED: "139"
       PDFRB_RESOURCE_ITERATIONS: ${{ github.event_name == 'schedule' && '1000' || '32' }}
     steps:
@@ -29,10 +31,10 @@ jobs:
         with:
           ruby-version: "3.4"
           bundler-cache: true
-      - name: Check bounded regressions and valid-input round trips
+      - name: Check object-layer regressions, resource limits and round trips
         shell: bash
         run: |
           # Hard process limits supplement the per-example timeouts.
           # Failure or termination must fail the job.
           ulimit -v 2097152
-          timeout 180s bundle exec rspec spec/fuzz
+          timeout 180s bundle exec rspec spec/fuzz spec/pdfrb/fuzz

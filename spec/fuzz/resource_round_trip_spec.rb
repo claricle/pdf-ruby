@@ -16,6 +16,18 @@ RSpec.describe "seeded PDF resource round trips" do
     expect(Array.new(3) { first.next_case }).to eq(Array.new(3) { second.next_case })
   end
 
+  it "enforces the document's FlateDecode limit when loading an indirect stream (seed=#{PdfResourceInputs.seed})" do
+    input = PdfResourceInputs.new(seed).next_case
+    limit = input.fetch(:content).bytesize - 1
+    Timeout.timeout(5) do
+      document = Pdfrb.parse(input.fetch(:bytes), config: { "filter.max_decoded_bytes" => limit })
+      stream = document.object(Pdfrb::Model::Reference.new(input.fetch(:oid), 0))
+      expect { stream.decoded_stream }.to raise_error(Pdfrb::FilterError, /decoded byte limit/) do |error|
+        expect(error.filter_name).to eq("FlateDecode")
+      end
+    end
+  end
+
   iterations.times do |index|
     it "preserves objects, decoded bytes and content operands (seed=#{PdfResourceInputs.seed} case=#{index})" do
       input = PdfResourceInputs.new(seed + index).next_case
