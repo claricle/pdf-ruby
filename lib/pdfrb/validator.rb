@@ -17,7 +17,8 @@ module Pdfrb
         raise Pdfrb::ValidationError, errors.join("; ")
       end
 
-      # Validate without raising. Returns array of error strings.
+      # Returns an array of error strings. Malformed catalog or page-tree
+      # types raise Pdfrb::ValidationError when validation cannot continue.
       # @return [Array<String>]
       def validate(document)
         errors = []
@@ -36,7 +37,20 @@ module Pdfrb
           return
         end
 
-        errors << "Catalog has no /Pages" unless catalog.value[:Pages]
+        unless catalog.is_a?(Pdfrb::Model::Cos::Dictionary)
+          raise Pdfrb::ValidationError.new("Trailer /Root must resolve to a dictionary", field_name: :Root)
+        end
+
+        pages = catalog.value[:Pages]
+        unless pages
+          errors << "Catalog has no /Pages"
+          return
+        end
+
+        root = document.resolve(pages)
+        unless root.is_a?(Pdfrb::Model::Cos::Dictionary) || root.is_a?(::Hash)
+          raise Pdfrb::ValidationError.new("Catalog /Pages must resolve to a dictionary", field_name: :Pages)
+        end
       end
 
       def check_pages(document, errors)

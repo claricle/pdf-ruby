@@ -45,6 +45,17 @@ RSpec.describe Pdfrb::Source::TrailerReader do
 end
 
 RSpec.describe Pdfrb::Source::XrefTableReader do
+  [0, 17].each do |offset|
+    it "locates a missing xref keyword at the requested offset #{offset}" do
+      io = StringIO.new("#{' ' * offset}xrof\n")
+
+      expect { described_class.read(io, offset) }.to raise_error(Pdfrb::ParseError) do |error|
+        expect(error.message).to eq("missing xref keyword at #{offset}")
+        expect(error.source_position).to eq(offset)
+      end
+    end
+  end
+
   it "parses a single-subsection xref" do
     src = <<~PDF
       xref

@@ -4,17 +4,31 @@ require "spec_helper"
 require "stringio"
 
 RSpec.describe Pdfrb::Source::ObjectReader do
-  it "recovers shifted object offsets in strict mode" do
-    original = Pdfrb::Document.new
-    original.pages.add.canvas.text("Hello", at: [10, 10], font: original.fonts.add("Helvetica"), size: 12)
-    io = StringIO.new
-    original.write(io: io)
-    source = io.string.sub(/^xref\n.*?(?=^trailer)/m) do |table|
-      table.gsub(/^(\d{10})( \d{5} n)/) { format("%010d%s", Regexp.last_match(1).to_i + 2, Regexp.last_match(2)) }
+  context "with a shifted catalog xref offset" do
+    let(:original) { Pdfrb::Document.new.tap { |doc| doc.pages.add } }
+    let(:oid) { original.catalog.oid }
+    let(:source) do
+      io = StringIO.new("".b)
+      original.write(io: io)
+      io.string.sub(/^#{catalog_row(io.string)}/, catalog_row(io.string, shift: 2))
     end
-    document = Pdfrb::Document.new(io: StringIO.new(source), config: { "source.recover_malformed" => false })
 
-    expect(document.pages.map(&:decoded_content).first).to include("(Hello) Tj")
+    def catalog_row(bytes, shift: 0)
+      format("%010d 00000 n", bytes.index("#{oid} 0 obj\n") + shift)
+    end
+
+    it "rejects the shifted offset in strict mode and locates the xref row" do
+      document = Pdfrb.parse(source, config: { "source.recover_malformed" => false })
+      row = catalog_row(source, shift: 2)
+
+      expect { document.catalog }.to raise_error(Pdfrb::ParseError, /invalid xref offset .* for object #{oid} 0/) do |error|
+        expect(error.source_position).to eq(source.index(row))
+      end
+    end
+
+    it "recovers the catalog by default" do
+      expect(Pdfrb.parse(source).catalog.oid).to eq(oid)
+    end
   end
 
   describe "an oversized stream length beside a self-referencing length" do

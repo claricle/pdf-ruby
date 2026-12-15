@@ -345,9 +345,8 @@ module Pdfrb
       return if @xref.nil?
 
       max_oid = @xref.entries.keys.max || 0
-      size = @trailer_dict && @trailer_dict[:Size]
-      size = size.to_i if size.is_a?(Numeric)
-      @next_oid = [max_oid + 1, size.to_i, @next_oid].max
+      size = @trailer_dict&.fetch(:Size, nil) || 0
+      @next_oid = [max_oid + 1, size, @next_oid].max
     end
 
     def load_xref_and_trailer(io, sxref)
@@ -360,8 +359,16 @@ module Pdfrb
 
       # Follow /Prev chain for incremental updates. Earlier entries
       # fill gaps; later entries take precedence (already in xref).
+      seen_offsets = Set[sxref]
       prev_offset = trailer[:Prev]
       while prev_offset
+        unless seen_offsets.add?(prev_offset)
+          # Recovery can keep the revisions already read.
+          break if config["source.recover_malformed"]
+
+          raise Pdfrb::ParseError.new("cyclic xref /Prev chain at #{prev_offset}", source_position: prev_offset)
+        end
+
         prev_xref, prev_trailer = load_single_xref(io, prev_offset)
         break unless prev_xref
 
@@ -376,8 +383,11 @@ module Pdfrb
     def load_single_xref(io, sxref)
       actual_xref_pos = find_xref_keyword(io, sxref)
       if actual_xref_pos
-        xref = Pdfrb::Source::XrefTableReader.read(io, actual_xref_pos)
+        xref = Pdfrb::Source::XrefTableReader.read(
+          io, actual_xref_pos, strict: !config["source.recover_malformed"]
+        )
         trailer = read_trailer_dict_after_xref(io)
+        validate_xref_trailer(trailer, actual_xref_pos)
         return [xref, trailer]
       end
 
@@ -387,15 +397,27 @@ module Pdfrb
       parser = Pdfrb::Source::Parser.new(tok, document: self)
       obj = parser.parse_indirect_object rescue nil
       if obj.is_a?(Pdfrb::Model::Cos::Stream) && obj[:Type] == :XRef
+        validate_xref_trailer(obj.value, sxref)
         xref = Pdfrb::Source::XrefStreamReader.read(obj, self)
         [xref, obj.value]
       else
         # Last resort: recovery.
-        recover_or_raise(Pdfrb::ParseError.new("cannot locate xref at #{sxref}"))
+        recover_or_raise(Pdfrb::ParseError.new("cannot locate xref at #{sxref}", source_position: sxref))
         [nil, nil]
       end
     rescue Pdfrb::ParseError => e
       recover_or_raise(e)
+    end
+
+    def validate_xref_trailer(trailer, offset)
+      return if config["source.recover_malformed"]
+
+      %i[Prev Size].each do |key|
+        value = trailer[key]
+        next if value.nil? || (value.is_a?(Integer) && value >= 0)
+
+        raise Pdfrb::ParseError.new("xref trailer /#{key} must be a non-negative integer", source_position: offset)
+      end
     end
 
     # Search for the "xref" keyword near +offset+. Real PDFs have
@@ -411,6 +433,8 @@ module Pdfrb
       search_start = [offset - 2048, 0].max
       io.seek(search_start, IO::SEEK_SET)
       chunk = io.read(offset - search_start + 10)
+      return unless chunk
+
       # Find the last "\nxref\n" — the \n prefix ensures we don't
       # match the "xref" inside "startxref".
       pos = chunk.rindex("\nxref\n")

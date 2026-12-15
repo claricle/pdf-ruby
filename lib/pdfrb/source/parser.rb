@@ -43,7 +43,7 @@ module Pdfrb
         when :array_open then parse_array_body
         when :dict_open then parse_dict_body
         else
-          raise syntax_error("unexpected token #{tok.inspect}")
+          raise syntax_error("unexpected token #{tok.inspect}", tok)
         end
       end
 
@@ -74,7 +74,7 @@ module Pdfrb
       def parse_dict
         tok = tokenizer.peek
         return nil if tok.nil?
-        raise syntax_error("expected <<, got #{tok.inspect}") unless tok.type == :dict_open
+        raise syntax_error("expected <<, got #{tok.inspect}", tok) unless tok.type == :dict_open
 
         tokenizer.next_token
         parse_dict_body
@@ -121,7 +121,7 @@ module Pdfrb
 
             key_tok = tokenizer.next_token
             unless key_tok.type == :name
-              raise syntax_error("dict key must be a name, got #{key_tok.inspect}")
+              raise syntax_error("dict key must be a name, got #{key_tok.inspect}", key_tok)
             end
 
             key = Pdfrb::Model::Cos::NameEncoding.decode(key_tok.value)
@@ -313,7 +313,7 @@ module Pdfrb
 
       def expect_type(type)
         tok = tokenizer.next_token
-        raise syntax_error("expected #{type}, got #{tok.inspect}") unless tok&.type == type
+        raise syntax_error("expected #{type}, got #{tok.inspect}", tok) unless tok&.type == type
 
         tok
       end
@@ -321,14 +321,14 @@ module Pdfrb
       def expect_keyword(name)
         tok = tokenizer.next_token
         unless tok&.type == :keyword && tok.value == name
-          raise syntax_error("expected keyword #{name.inspect}, got #{tok.inspect}")
+          raise syntax_error("expected keyword #{name.inspect}, got #{tok.inspect}", tok)
         end
 
         tok
       end
 
-      def syntax_error(message)
-        Pdfrb::SyntaxError.new(message, source_position: tokenizer.pos)
+      def syntax_error(message, token = nil)
+        Pdfrb::SyntaxError.new(message, source_position: token&.position || tokenizer.pos)
       end
     end
   end

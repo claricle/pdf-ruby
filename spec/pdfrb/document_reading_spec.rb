@@ -84,6 +84,26 @@ RSpec.describe "end-to-end Document reading" do
   end
 end
 
+RSpec.describe "recovering malformed numeric trailer entries" do
+  let(:pdf) do
+    document = Pdfrb::Document.new.tap { |doc| doc.pages.add }
+    StringIO.new("".b).tap { |io| document.write(io: io) }.string
+  end
+
+  ["/Size 5.0", "/Size -1", "/Size 8.5", "/Size 5 /Prev 1.5"].each do |entry|
+    it "reads and round-trips a one-page PDF with #{entry} by default" do
+      broken = pdf.sub(%r{/Size \d+}, entry)
+      document = Pdfrb.parse(broken)
+
+      expect(document.pages.count).to eq(1)
+
+      output = StringIO.new("".b)
+      document.write(io: output)
+      expect(Pdfrb.parse(output.string).pages.count).to eq(1)
+    end
+  end
+end
+
 # TODO 33: real-PDF round-trip milestone.
 RSpec.describe "real-PDF round-trip (TODO 33)" do
   it "reads MINIMAL_PDF and writes a re-readable PDF with same Catalog" do
