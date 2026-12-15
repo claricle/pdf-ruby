@@ -17,14 +17,14 @@ module Pdfrb
           return decoded unless parms && parms.is_a?(::Hash)
 
           predictor = parms[:Predictor] || 1
-          return decoded if predictor == 1
+          return decoded unless (10..15).cover?(predictor)
 
           apply_png_predictor_decode(
             decoded,
             predictor: predictor,
-            columns: parms[:Columns] || 1,
-            colors: parms[:Colors] || 1,
-            bits_per_component: parms[:BitsPerComponent] || 8
+            columns: predictor_dimension(parms, :Columns, 1),
+            colors: predictor_dimension(parms, :Colors, 1),
+            bits_per_component: predictor_dimension(parms, :BitsPerComponent, 8)
           )
         end
 
@@ -33,6 +33,15 @@ module Pdfrb
         end
 
         private
+
+        def predictor_dimension(parms, key, default)
+          value = parms[key]
+          return default if value.nil?
+          return value if value.is_a?(Integer) && value.positive?
+
+          raise Pdfrb::FilterError.new("FlateDecode /#{key} must be a positive integer",
+                                       filter_name: "FlateDecode")
+        end
 
         def zlib_inflate(bytes, max_bytes)
           unless max_bytes.is_a?(Integer) && max_bytes >= 0

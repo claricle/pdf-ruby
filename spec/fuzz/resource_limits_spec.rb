@@ -92,6 +92,34 @@ RSpec.describe "PDF reader resource limits" do
     end
   end
 
+  describe "FlateDecode page predictors" do
+    let(:up_row) { { Predictor: 12, Columns: 3 } }
+
+    def decoded_page(parms)
+      document = Pdfrb::Document.new
+      page = document.pages.add
+      stream = document.add({ Filter: :FlateDecode, DecodeParms: parms }, type: Pdfrb::Model::Cos::Stream)
+      stream.stream = Zlib::Deflate.deflate("\x02abc".b)
+      page.value[:Contents] = stream.ref
+      output = StringIO.new("".b)
+      document.write(io: output)
+      Pdfrb.parse(output.string).pages.first.decoded_content
+    end
+
+    it "decodes a three-column Up row with default colors and bit depth" do
+      expect(decoded_page(up_row)).to eq("abc".b)
+    end
+
+    [[:Columns, -5], [:Columns, "x"], [:Colors, 0], [:BitsPerComponent, "x"]].each do |key, value|
+      it "reports /#{key} #{value.inspect} as a FlateDecode error" do
+        parms = up_row.merge(key => value)
+        expect { decoded_page(parms) }.to raise_error(Pdfrb::FilterError, %r{/#{key}}) do |error|
+          expect(error.filter_name).to eq("FlateDecode")
+        end
+      end
+    end
+  end
+
   describe "FlateDecode output limits" do
     # Small, low-compression data exercises the guard without an expansion bomb.
     let(:raw) { Random.new(139).bytes(32 * 1024) }
