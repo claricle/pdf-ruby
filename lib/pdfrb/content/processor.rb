@@ -9,7 +9,9 @@ module Pdfrb
     #
     # Mirrors HexaPDF::Content::Processor.
     class Processor
-      attr_reader :graphics_state, :state_stack
+      UnsupportedOperator = Data.define(:operator, :page, :offset)
+
+      attr_reader :graphics_state, :state_stack, :warnings
 
       def initialize(config: Pdfrb::Configuration.new)
         @config = config
@@ -17,12 +19,20 @@ module Pdfrb
         @state_stack = []
         @current_path = []
         @pending_clip = nil
+        @warnings = []
       end
 
       # Feed +bytes+ (or IO) through the parser, invoking each
-      # operator against this processor.
-      def process(io_or_string)
+      # operator against this processor. Returns self, including accumulated
+      # warnings. Page is optional caller-supplied context; offsets are byte
+      # positions in the input stream.
+      def process(io_or_string, page: nil)
         Parser.parse(io_or_string, config: @config).each_invocation do |op_class, operands|
+          if op_class.is_a?(Operator::Unknown)
+            @warnings << UnsupportedOperator.new(operator: op_class.name, page: page, offset: op_class.offset)
+            next
+          end
+
           track_path(op_class.name, operands)
           op_class.invoke(self, *operands)
           finish_path if %w[S s f F f* B B* b b* n].include?(op_class.name)
