@@ -2,6 +2,14 @@
 
 All notable changes to the pdfrb gem will be documented in this file.
 
+## [Unreleased]
+
+### Fixed
+
+* Serialize finite floats as plain decimal PDF numbers, preserving their
+  values without exponent notation in coordinates, transforms and curve
+  controls.
+
 ## [0.8.11] — 2026-08-31
 
 ### Added

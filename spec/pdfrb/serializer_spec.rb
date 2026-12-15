@@ -17,6 +17,31 @@ RSpec.describe Pdfrb::Serializer do
     expect(s.serialize(2.0)).to eq("2")
   end
 
+  {
+    1.0e-5 => "0.00001",
+    -1.0e-5 => "-0.00001",
+    1.0e20 => "100000000000000000000",
+    -1.0e20 => "-100000000000000000000",
+    1.2345678901234568e-5 => "0.000012345678901234568",
+    1.2345678901234567e20 => "123456789012345670000",
+  }.each do |value, decimal|
+    it "serialises #{value} as a plain decimal" do
+      expect(s.serialize(value)).to eq(decimal)
+      expect(Float(decimal)).to eq(value)
+    end
+  end
+
+  [0.0, Float::MIN, Float::MAX, 0.0.next_float,
+   Float::MIN.prev_float, 1.0.next_float, 1.0.prev_float].each do |value|
+    [value, -value].each do |signed_value|
+      it "preserves the float bits of #{signed_value} using PDF number syntax" do
+        decimal = s.serialize(signed_value)
+        expect(decimal).to match(/\A-?\d+(?:\.\d+)?\z/)
+        expect([Float(decimal)].pack("G")).to eq([signed_value].pack("G"))
+      end
+    end
+  end
+
   it "serialises booleans and null" do
     expect(s.serialize(true)).to eq("true")
     expect(s.serialize(false)).to eq("false")
