@@ -29,9 +29,9 @@ module Pdfrb
       # and content operands. The outermost container counts as one.
       "parser.max_nesting_depth" => 100,
 
-      # Maximum inflated bytes per FlateDecode stage. Checked while
-      # inflating, before appending each output chunk. Raise this for
-      # trusted documents that legitimately need larger decoded streams.
+      # Maximum bytes per FlateDecode stage and per page's combined
+      # decoded /Contents, including repeated references. Raise this
+      # for trusted documents that need larger streams or pages.
       "filter.max_decoded_bytes" => 64 * 1024 * 1024,
 
       # When true, Stream objects larger than writer.compress_min_size

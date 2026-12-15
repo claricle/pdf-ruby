@@ -61,6 +61,37 @@ RSpec.describe "PDF reader resource limits" do
     end
   end
 
+  describe "aggregate page content limits" do
+    let(:content) { "q\nQ\n".b }
+    let(:pdf) do
+      document = Pdfrb::Document.new
+      page = document.pages.add
+      stream = document.add({ Filter: :FlateDecode }, type: Pdfrb::Model::Cos::Stream)
+      stream.stream = Zlib::Deflate.deflate(content)
+      page.value[:Contents] = [stream.ref, stream.ref, stream.ref]
+      output = StringIO.new("".b)
+      document.write(io: output)
+      output.string
+    end
+
+    def page_with_limit(limit)
+      Pdfrb.parse(pdf, config: { "filter.max_decoded_bytes" => limit }).pages.first
+    end
+
+    it "preserves repeated streams at the exact page limit" do
+      expect(page_with_limit(3 * content.bytesize).decoded_content).to eq(content * 3)
+    end
+
+    it "rejects the first over-budget reference before decoding the next one" do
+      page = page_with_limit((2 * content.bytesize) - 1)
+      stream = page.document.resolve(page.value[:Contents].first)
+      allow(stream).to receive(:decoded_stream).and_call_original
+
+      expect { page.decoded_content }.to raise_error(Pdfrb::FilterError, /page content.*decoded byte limit/i)
+      expect(stream).to have_received(:decoded_stream).twice
+    end
+  end
+
   describe "FlateDecode output limits" do
     # Small, low-compression data exercises the guard without an expansion bomb.
     let(:raw) { Random.new(139).bytes(32 * 1024) }
