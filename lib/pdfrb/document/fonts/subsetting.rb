@@ -62,11 +62,9 @@ module Pdfrb
           if fd_stream.is_a?(Pdfrb::Model::Cos::Stream)
             fd_stream.stream = subset
             fd_stream.value[:Length] = subset.bytesize
+            fd_stream.value[:Length1] = subset.bytesize
             fd_stream.value.delete(:Filter)
-            if font_file_key == :FontFile3
-              fd_stream.value[:Subtype] = :OpenType
-              fd_stream.value[:Length1] = subset.bytesize
-            end
+            fd_stream.value[:Subtype] = :OpenType if font_file_key == :FontFile3
           end
         end
 

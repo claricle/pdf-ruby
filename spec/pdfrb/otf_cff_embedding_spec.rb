@@ -142,6 +142,7 @@ RSpec.describe "OTF (CFF) font embedding" do
     expect(cff.num_glyphs).to eq(2) # .notdef + the one used glyph
     expect(written.value[:Subtype]).to eq(:OpenType)
     expect(written.value[:Length]).to eq(subset.bytesize)
+    expect(written.value[:Length1]).to eq(subset.bytesize)
   end
 
   it "writes no FontFile2 anywhere for a CFF font" do
@@ -175,6 +176,7 @@ RSpec.describe "OTF (CFF) font embedding" do
     desc = back.object(font_dict.value[:FontDescriptor])
     stream = back.object(desc.value[:FontFile3])
     expect(stream.value[:Subtype]).to eq(:OpenType)
+    expect(stream.value[:Length1]).to eq(stream.decoded_stream.bytesize)
   end
 
   it "still embeds true TrueType fonts via FontFile2" do
