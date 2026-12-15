@@ -1,0 +1,38 @@
+name: PDF resource limits
+
+on:
+  pull_request:
+    paths:
+      - "lib/**"
+      - "spec/fuzz/**"
+      - "spec/support/**"
+      - "Gemfile"
+      - "pdfrb.gemspec"
+      - ".github/workflows/fuzz.yml"
+  schedule:
+    - cron: "23 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  resource-limits:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      PDFRB_RESOURCE_SEED: "139"
+      PDFRB_RESOURCE_ITERATIONS: ${{ github.event_name == 'schedule' && '1000' || '32' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.4"
+          bundler-cache: true
+      - name: Check bounded regressions and valid-input round trips
+        shell: bash
+        run: |
+          # Hard process limits supplement the per-example timeouts.
+          # Failure or termination must fail the job.
+          ulimit -v 2097152
+          timeout 180s bundle exec rspec spec/fuzz

@@ -1,0 +1,38 @@
+# frozen_string_literal: true
+
+require "spec_helper"
+require "timeout"
+require_relative "../support/pdf_resource_inputs"
+
+RSpec.describe "seeded PDF resource round trips" do
+  let(:seed) { PdfResourceInputs.seed }
+
+  iterations = Integer(ENV.fetch("PDFRB_RESOURCE_ITERATIONS", "16"), 10)
+  raise ArgumentError, "PDFRB_RESOURCE_ITERATIONS must be positive" unless iterations.positive?
+
+  it "generates the same inputs for the same seed (seed=#{PdfResourceInputs.seed})" do
+    first = PdfResourceInputs.new(seed)
+    second = PdfResourceInputs.new(seed)
+    expect(Array.new(3) { first.next_case }).to eq(Array.new(3) { second.next_case })
+  end
+
+  iterations.times do |index|
+    it "preserves objects, decoded bytes and content operands (seed=#{PdfResourceInputs.seed} case=#{index})" do
+      input = PdfResourceInputs.new(seed + index).next_case
+      Timeout.timeout(5) do
+        document = Pdfrb.parse(input.fetch(:bytes), config: {
+          "source.recover_malformed" => false,
+          "filter.max_decoded_bytes" => 1024,
+        })
+        document.each_indirect_object { |_object| nil }
+        stream = document.object(Pdfrb::Model::Reference.new(input.fetch(:oid), 0))
+        expect(stream.value[:Values]).to eq(input.fetch(:values))
+        decoded = stream.decoded_stream
+        expect(decoded).to eq(input.fetch(:content))
+        invocations = Pdfrb::Content::Parser.parse(decoded).each_invocation.to_a
+        expect(invocations.map { |operator, _operands| operator.name }).to eq(%w[q re f Q])
+        expect(invocations.map(&:last)).to eq([[], input.fetch(:operands), [], []])
+      end
+    end
+  end
+end

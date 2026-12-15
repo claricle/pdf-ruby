@@ -11,8 +11,9 @@ module Pdfrb
       register_as "FlateDecode"
 
       class << self
-        def decoder(bytes, parms, _document)
-          decoded = zlib_inflate(bytes)
+        def decoder(bytes, parms, document)
+          config = document&.config || Pdfrb::Configuration::DEFAULTS
+          decoded = zlib_inflate(bytes, config["filter.max_decoded_bytes"])
           return decoded unless parms && parms.is_a?(::Hash)
 
           predictor = parms[:Predictor] || 1
@@ -33,11 +34,31 @@ module Pdfrb
 
         private
 
-        def zlib_inflate(bytes)
-          Zlib::Inflate.inflate(bytes)
+        def zlib_inflate(bytes, max_bytes)
+          unless max_bytes.is_a?(Integer) && max_bytes >= 0
+            raise Pdfrb::FilterError.new("FlateDecode decoded byte limit must be a non-negative integer",
+                                         filter_name: "FlateDecode")
+          end
+
+          decoded = +"".b
+          inflater = Zlib::Inflate.new
+          # The block form yields bounded chunks (16 KiB in Ruby's
+          # zlib), instead of allocating the whole expansion at once.
+          append = lambda do |chunk|
+            if chunk.bytesize > max_bytes - decoded.bytesize
+              raise Pdfrb::FilterError.new("FlateDecode decoded byte limit exceeded (#{max_bytes})",
+                                           filter_name: "FlateDecode")
+            end
+            decoded << chunk
+          end
+          inflater.inflate(bytes, &append)
+          inflater.finish(&append) unless inflater.finished?
+          decoded
         rescue Zlib::Error => e
           raise Pdfrb::FilterError.new("FlateDecode inflate failed: #{e.message}",
                                        filter_name: "FlateDecode")
+        ensure
+          inflater&.close
         end
 
         def zlib_deflate(bytes)
