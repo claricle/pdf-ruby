@@ -167,7 +167,14 @@ module Pdfrb
 
       private
 
-      def walk(node, &block)
+      def walk(node, ancestors = Set.new, &block)
+        added = ancestors.add?(node.object_id)
+        unless added
+          raise Pdfrb::ValidationError.new(
+            "cyclic page tree /Kids reference", field_name: :Kids, oid: node.oid
+          )
+        end
+
         kids = node.is_a?(Pdfrb::Model::Cos::Dictionary) ? node.value[:Kids] : node[:Kids]
         return unless kids
 
@@ -180,13 +187,15 @@ module Pdfrb
 
           type = kid.is_a?(Pdfrb::Model::Cos::Dictionary) ? kid.value[:Type] : nil
           case type
-          when :Pages then walk(kid, &block)
+          when :Pages then walk(kid, ancestors, &block)
           when :Page then yield kid
           else
             # Unknown type — best effort, treat as a Page.
             yield kid if kid.is_a?(Pdfrb::Model::Cos::Dictionary)
           end
         end
+      ensure
+        ancestors.delete(node.object_id) if added
       end
 
       def ref_to(page)

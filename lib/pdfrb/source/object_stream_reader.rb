@@ -25,6 +25,12 @@ module Pdfrb
         parser = Parser.new(tokenizer, document: document)
         pairs.each_with_index.map do |(oid_s, _off_s), _i|
           [oid_s.to_i, parser.parse_value]
+        rescue Pdfrb::ParseError => e
+          # These offsets refer to the decoded body, never to file bytes.
+          position = { "object" => oid_s.to_i, "object_stream" => stream_object.oid,
+                       "body_offset" => e.source_position }
+          raise e.class.new("object #{oid_s} in ObjStm #{stream_object.oid}: #{e.message}",
+                            source_position: position)
         end
       end
     end

@@ -26,13 +26,16 @@ module Pdfrb
       public_constant :WHITESPACE_BYTES
       public_constant :DELIMITER_BYTES
 
-      attr_reader :pos, :io
+      attr_reader :io
 
       def initialize(io)
         @io = io
-        @pos = 0
         @pushback = []
         @lookahead = []
+      end
+
+      def pos
+        @io.pos
       end
 
       def next_token
@@ -59,9 +62,7 @@ module Pdfrb
 
       # Read one byte from the underlying IO. Returns nil at EOF.
       def read_byte
-        b = @io.getbyte
-        @pos += 1 if b
-        b
+        @io.getbyte
       end
 
       # Skip whitespace bytes (NUL, HT, LF, FF, CR, SP).
@@ -88,7 +89,7 @@ module Pdfrb
         skip_whitespace_and_comments
         return nil if eos?
 
-        start_pos = @pos
+        start_pos = pos
         b = peek_byte
         case b
         when 40  then read_string(start_pos)
@@ -128,7 +129,6 @@ module Pdfrb
       end
 
       def advance_byte
-        @pos += 1
         @io.getbyte
       end
 
@@ -189,7 +189,7 @@ module Pdfrb
             append_byte(bytes, b)
           end
         end
-        raise lex_error("unterminated string at #{start_pos}") if depth.positive?
+        raise lex_error("unterminated string at #{start_pos}", position: start_pos) if depth.positive?
 
         emit(:string, bytes.force_encoding(Encoding::BINARY), start_pos)
       end
@@ -238,7 +238,7 @@ module Pdfrb
           next if WHITESPACE_BYTES.include?(b)
 
           nibble = hex_value(b)
-          raise lex_error("bad hex digit #{b.chr.inspect} at #{@pos}") unless nibble
+          raise lex_error("bad hex digit #{b.chr.inspect} at #{pos - 1}", position: pos - 1) unless nibble
 
           if hi.nil?
             hi = nibble
@@ -331,8 +331,8 @@ module Pdfrb
         Token.new(type: type, value: value, position: position)
       end
 
-      def lex_error(message)
-        Pdfrb::LexError.new(message, source_position: @pos)
+      def lex_error(message, position: pos)
+        Pdfrb::LexError.new(message, source_position: position)
       end
     end
   end

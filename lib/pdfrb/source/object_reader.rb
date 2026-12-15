@@ -29,7 +29,7 @@ module Pdfrb
         return nil if entry.nil? || entry.free?
 
         obj = case entry.type
-              when :in_use then decrypt_loaded(parse_at(entry.offset, oid, entry.gen), entry.gen)
+              when :in_use then decrypt_loaded(read_in_use(entry, oid), entry.gen)
               when :compressed then load_from_objstm(entry.obj_stm_oid, entry.index, oid)
               end
         @cache[oid] = obj
@@ -66,6 +66,34 @@ module Pdfrb
       end
 
       private
+
+      def read_in_use(entry, oid)
+        return parse_at(entry.offset, oid, entry.gen) if document.config["source.recover_malformed"]
+
+        document.io.seek(entry.offset, IO::SEEK_SET)
+        tokenizer = Tokenizer.new(document.io)
+        unless matching_header?(tokenizer, entry, oid)
+          raise Pdfrb::ParseError.new(
+            "invalid xref offset #{entry.offset} for object #{oid} #{entry.gen}",
+            source_position: entry.source_position
+          )
+        end
+
+        upgrade_to_typed(Parser.new(tokenizer, document: document).parse_indirect_object)
+      end
+
+      def matching_header?(tokenizer, entry, oid)
+        first = tokenizer.peek
+        return false unless first&.position == entry.offset && first.type == :integer && first.value == oid
+
+        generation = tokenizer.peek(1)
+        return false unless generation&.type == :integer && generation.value == entry.gen
+
+        keyword = tokenizer.peek(2)
+        keyword&.type == :keyword && keyword.value == "obj"
+      rescue Pdfrb::LexError
+        false
+      end
 
       def parse_at(offset, expected_oid, expected_gen)
         # Try exact offset first (quiet — if it fails, scan nearby).

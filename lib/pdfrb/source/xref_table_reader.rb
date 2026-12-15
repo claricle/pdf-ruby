@@ -19,14 +19,20 @@ module Pdfrb
 
       module_function
 
-      def read(io, offset)
+      def read(io, offset, strict: false)
         io.seek(offset, IO::SEEK_SET)
         line = io.gets&.strip
-        raise Pdfrb::ParseError, "missing xref keyword at #{offset}" unless line == "xref"
+        unless line == "xref"
+          raise Pdfrb::ParseError.new("missing xref keyword at #{offset}", source_position: offset)
+        end
 
         section = XrefSection.new
         next_oid = 0
-        while (raw = io.gets)
+        loop do
+          position = io.pos
+          raw = io.gets
+          break unless raw
+
           line = raw.strip
           next if line.empty?
           break if line == "trailer"
@@ -34,16 +40,10 @@ module Pdfrb
           if (m = SUBHEADER_RE.match(line))
             next_oid = m[1].to_i
             count = m[2].to_i
-            count.times do |i|
-              row = io.gets&.strip
-              break unless row
-
-              add_entry(section, next_oid + i, row)
-            end
-            next_oid += 0 # subsection header advances oid implicitly above
+            read_entries(io, section, next_oid, count, strict: strict)
           elsif (m = ENTRY_RE.match(line))
             # Lone entry without a subheader (some PDFs do this).
-            add_entry(section, next_oid, line)
+            add_entry(section, next_oid, m, position)
             next_oid += 1
           else
             # Unknown line — stop or skip. Be tolerant and stop.
@@ -53,15 +53,28 @@ module Pdfrb
         section
       end
 
-      def add_entry(section, oid, row)
-        m = ENTRY_RE.match(row)
-        return unless m
+      def read_entries(io, section, start_oid, count, strict:)
+        count.times do |i|
+          position = io.pos
+          row = io.gets&.strip
+          entry = ENTRY_RE.match(row)
+          oid = start_oid + i
+          if strict && !entry
+            raise Pdfrb::ParseError.new("malformed xref entry for object #{oid}", source_position: position)
+          end
+          break unless row
 
+          add_entry(section, oid, entry, position) if entry
+        end
+      end
+      private_class_method :read_entries
+
+      def add_entry(section, oid, m, position)
         offset_val = m[1].to_i
         gen = m[2].to_i
         flag = m[3]
         if flag == "n"
-          section.add_in_use(oid, gen, offset_val)
+          section.add_in_use(oid, gen, offset_val, source_position: position)
         else
           section.add_free(oid, gen, offset_val)
         end

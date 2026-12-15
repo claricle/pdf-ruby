@@ -1,0 +1,94 @@
+# frozen_string_literal: true
+
+module Pdfrb
+  # Parse and validate PDF bytes or IO, returning a lens-diagnostics-v1 report.
+  # The optional profile is a Conformance::RuleSet, for example
+  # Conformance::PdfA.profiles.fetch(:a2b). Without it, only parsing and
+  # structural validation run. Warnings alone do not invalidate a report.
+  class Lens
+    def self.validate(input, profile: nil)
+      new(profile: profile).validate(input)
+    end
+
+    def initialize(profile: nil)
+      require "lens_core"
+      @profile = profile
+    rescue LoadError => e
+      raise unless e.path == "lens_core"
+
+      raise LoadError, 'Pdfrb::Lens requires the optional lens_core gem; add gem "lens_core", ' \
+                       'github: "claricle/lens_core", branch: "main" to your Gemfile'
+    end
+
+    def validate(input)
+      diagnostics = collect_diagnostics(input)
+      LensCore::Report.new(
+        producer: LensCore::Producer.new(name: "pdfrb", version: Pdfrb::VERSION),
+        profile: LensCore::Profile.new(id: @profile ? @profile.name : "PDF"),
+        valid: diagnostics.none?(&:error?), diagnostics: diagnostics
+      )
+    end
+
+    private
+
+    def collect_diagnostics(input)
+      diagnostics = []
+      document = Pdfrb.parse(input, config: { "source.recover_malformed" => false })
+      diagnostics = Validator.validate(document).map do |message|
+        structural_diagnostic(message)
+      end
+      if @profile
+        diagnostics.concat(@profile.validate(document).violations.map do |violation|
+          conformance_diagnostic(violation)
+        end)
+      end
+      diagnostics
+    rescue Pdfrb::Error => e
+      diagnostics << error_diagnostic(e)
+    end
+
+    def structural_diagnostic(message)
+      oid = message[/\A(?:Page|object) (\d+)\b/, 1]
+      LensCore::Diagnostic.new(
+        severity: "error", kind: "pdf.validation", requirement_id: "pdf.validation",
+        message: message, location: object_location(oid&.to_i)
+      )
+    end
+
+    def conformance_diagnostic(violation)
+      LensCore::Diagnostic.new(
+        severity: violation.severity.to_s, kind: violation.rule_id.to_s,
+        requirement_id: violation.spec_clause || violation.rule_id.to_s,
+        message: violation.message, location: object_location(violation.object)
+      )
+    end
+
+    def error_diagnostic(error)
+      position = error.source_position if error.respond_to?(:source_position)
+      kind = error.is_a?(Pdfrb::ParseError) ? "pdf.parse" : "pdf.validation"
+      location = if position.is_a?(Integer)
+                   LensCore::Location.binary(byte_offset: position)
+                 elsif position.is_a?(Hash)
+                   object_location(position["object"])
+                 elsif error.respond_to?(:oid)
+                   object_location(error.oid)
+                 end
+      LensCore::Diagnostic.new(
+        severity: "error", kind: kind, requirement_id: kind,
+        message: error.message, location: location,
+        context: position ? { "source_position" => position } : {}
+      )
+    end
+
+    def object_location(object)
+      return if object.nil?
+
+      oid = object.respond_to?(:oid) ? object.oid : object
+      if oid.is_a?(Integer)
+        LensCore::Location.binary(record_index: oid, record_type: "object")
+      else
+        LensCore::Location.binary(record_type: object.to_s)
+      end
+    end
+  end
+end

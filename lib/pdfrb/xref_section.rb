@@ -7,7 +7,7 @@ module Pdfrb
   #   * :free     — head of free list (with next-free oid +gen+).
   #   * :compressed — inside ObjStm +obj_stm_oid+ at index +index+.
   class XrefSection
-    Entry = Struct.new(:type, :offset, :gen, :obj_stm_oid, :index, keyword_init: true) do
+    Entry = Struct.new(:type, :offset, :gen, :obj_stm_oid, :index, :source_position, keyword_init: true) do
       def in_use?; type == :in_use; end
       def free?; type == :free; end
       def compressed?; type == :compressed; end
@@ -20,8 +20,8 @@ module Pdfrb
       @size = size
     end
 
-    def add_in_use(oid, gen, offset)
-      @entries[oid] = Entry.new(type: :in_use, offset: offset, gen: gen)
+    def add_in_use(oid, gen, offset, source_position: nil)
+      @entries[oid] = Entry.new(type: :in_use, offset: offset, gen: gen, source_position: source_position)
       @size = [@size, oid + 1].max
     end
 
