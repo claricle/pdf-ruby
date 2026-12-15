@@ -19,6 +19,31 @@ RSpec.describe Pdfrb::Content::Canvas do
     expect(stream.stream).to include("f\n")
   end
 
+  it "emits plain decimal coordinates, transforms and curve controls" do
+    canvas.concat(1.0e-5, 0, 0, 1, -1.0e20, 0)
+    canvas.rectangle(1.0e-5, 0, 10, 10)
+    canvas.move_to(0, 0).line_to(1.0e20, 0)
+    canvas.curve_to(1.0e-5, -1.0e-5, 1.0e20, -1.0e20, 10, 10).stroke
+
+    expect(stream.stream).to eq(<<~CONTENT)
+      0.00001 0 0 1 -100000000000000000000 0 cm
+      0.00001 0 10 10 re
+      0 0 m
+      100000000000000000000 0 l
+      0.00001 -0.00001 100000000000000000000 -100000000000000000000 10 10 c
+      S
+    CONTENT
+    operands = Pdfrb::Content::Parser.parse(stream.stream).each_invocation.to_a.map(&:last)
+    expect(operands).to eq([
+                             [1.0e-5, 0, 0, 1, -1.0e20, 0],
+                             [1.0e-5, 0, 10, 10],
+                             [0, 0],
+                             [1.0e20, 0],
+                             [1.0e-5, -1.0e-5, 1.0e20, -1.0e20, 10, 10],
+                             [],
+                           ])
+  end
+
   it "emits a text sequence via text(...)" do
     canvas.text("Hi", at: [50, 700], font: :F1, size: 12)
     expect(stream.stream).to include("BT\n")

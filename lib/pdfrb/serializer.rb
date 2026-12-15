@@ -132,10 +132,24 @@ module Pdfrb
     end
 
     def serialize_real(f)
-      # Minimal round-trippable form.
-      s = f.to_s
-      s = s.sub(/\.0+\z/, "") if s.match?(/\A-?\d+\.0+\z/)
-      s
+      # Float#to_s preserves round trips, but PDF numbers cannot use
+      # exponent notation. Move the decimal point without rounding.
+      mantissa, exponent = f.to_s.split("e", 2)
+      mantissa = mantissa.sub(/\.0+\z/, "")
+      return mantissa unless exponent
+
+      sign = mantissa.start_with?("-") ? "-" : ""
+      whole, fraction = mantissa.delete_prefix("-").split(".", 2)
+      digits = whole + fraction.to_s
+      point = whole.length + exponent.to_i
+      decimal = if point <= 0
+                  "0.#{'0' * -point}#{digits}"
+                elsif point >= digits.length
+                  digits.ljust(point, "0")
+                else
+                  digits.insert(point, ".")
+                end
+      sign + decimal
     end
 
     def serialize_name(sym)
