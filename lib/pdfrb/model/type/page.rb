@@ -36,14 +36,25 @@ module Pdfrb
         # /Contents is either a single Stream or an array of Streams.
         def decoded_content
           contents = value[:Contents]
-          return "".b if contents.nil?
+          return "".b if contents.nil? || document.nil?
+
+          limit = document.config["filter.max_decoded_bytes"]
+          unless limit.is_a?(Integer) && limit >= 0
+            raise Pdfrb::FilterError, "Page content decoded byte limit must be a non-negative integer"
+          end
 
           streams = contents.is_a?(::Array) ? contents : [contents]
           streams.each_with_object(+"".b) do |ref_or_stream, buf|
-            stream = document&.resolve(ref_or_stream)
+            stream = document.resolve(ref_or_stream)
             next unless stream.is_a?(Pdfrb::Model::Cos::Stream)
 
-            buf << stream.decoded_stream
+            # Each occurrence contributes bytes, even for a cached reference.
+            decoded = stream.decoded_stream
+            if decoded.bytesize > limit - buf.bytesize
+              raise Pdfrb::FilterError, "Page content decoded byte limit exceeded (#{limit})"
+            end
+
+            buf << decoded
           end
         end
 
