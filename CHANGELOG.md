@@ -4,6 +4,12 @@ All notable changes to the pdfrb gem will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+* `Task::FontInventory` lists a parsed document's fonts as embedded or
+  referenced, with `font_program` and page usage; documented in
+  `docs/USAGE.md`.
+
 ### Fixed
 
 * Serialize finite floats as plain decimal PDF numbers, preserving their

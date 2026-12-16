@@ -145,6 +145,21 @@ RSpec.describe "docs/USAGE.md cookbook" do
     expect(images).to be_an(Array)
   end
 
+  it "listing fonts" do
+    doc = Pdfrb::Document.new
+    font = doc.fonts.add("Helvetica")
+    doc.pages.add.canvas.text("Hi", at: [72, 720], font: font, size: 12)
+    path = tmp("fonts.pdf")
+    doc.write(path)
+
+    doc = Pdfrb.open(path)
+    lines = Pdfrb::Task::FontInventory.call(doc).map do |f|
+      status = f.embedded ? "embedded (#{f.font_program})" : "referenced"
+      "#{f.base_font} #{f.subtype} #{status} pages=#{f.page_indices.inspect}"
+    end
+    expect(lines).to eq(["Helvetica Type1 referenced pages=[0]"])
+  end
+
   it "encryption" do
     doc = Pdfrb::Document.new
     doc.pages.add
