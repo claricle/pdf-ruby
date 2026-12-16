@@ -74,6 +74,13 @@ module Pdfrb
       end
     end
 
+    autoload :Fonts, "pdfrb/cli/fonts"
+
+    desc "fonts INPUT", "List fonts with embedded/referenced status and font program type"
+    def fonts(input)
+      Fonts.call(input)
+    end
+
     desc "optimize INPUT OUTPUT", "Optimize: dedup objects, pack into ObjStm, rewrite xref stream"
     def optimize(input, output)
       doc = open_doc(input)
