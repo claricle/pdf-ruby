@@ -208,6 +208,21 @@ images.each_with_index do |img, i|
 end
 ```
 
+## Listing Fonts (Embedded vs Referenced)
+
+```ruby
+doc = Pdfrb.open("input.pdf")
+Pdfrb::Task::FontInventory.call(doc).each do |font|
+  status = font.embedded ? "embedded (#{font.font_program})" : "referenced"
+  puts "#{font.base_font} #{font.subtype} #{status} pages=#{font.page_indices.inspect}"
+end
+# Helvetica Type1 referenced pages=[0]
+```
+
+`embedded` is true when the font file is stored in the PDF, and
+`font_program` names its format (for example `:truetype`); it is `nil` for
+fonts that are only referenced. `page_indices` are zero-based.
+
 ## CLI
 
 ```sh
