@@ -22,10 +22,30 @@ module Pdfrb
         end
 
         def embedded?
-          fd = font_descriptor
+          return true if type3?
+
+          fd = program_descriptor
           return false unless fd
 
-          !!(fd.value[:FontFile] || fd.value[:FontFile2] || fd.value[:FontFile3])
+          !!(fd[:FontFile] || fd[:FontFile2] || fd[:FontFile3])
+        end
+
+        def font_program
+          return :type3 if type3?
+
+          fd = program_descriptor
+          return nil unless fd
+          return :type1 if fd[:FontFile]
+          return :truetype if fd[:FontFile2]
+
+          stream = fd[:FontFile3]
+          return nil unless stream
+
+          case stream[:Subtype]&.to_sym
+          when :Type1C then :cff
+          when :CIDFontType0C then :cid_cff
+          when :OpenType then opentype_program(stream)
+          end
         end
 
         def font_file
@@ -77,6 +97,19 @@ module Pdfrb
           return nil if idx.negative? || idx >= widths.length
 
           widths[idx]
+        end
+
+        private
+
+        def program_descriptor
+          cid? ? descendant_font&.font_descriptor : font_descriptor
+        end
+
+        def opentype_program(stream)
+          case stream.decoded_stream.byteslice(0, 4)
+          when "OTTO" then :opentype_cff
+          when "\x00\x01\x00\x00", "true" then :opentype_truetype
+          end
         end
       end
     end
