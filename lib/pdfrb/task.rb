@@ -4,6 +4,7 @@ module Pdfrb
   module Task
     autoload :ExtractText, "pdfrb/task/extract_text"
     autoload :ExtractImages, "pdfrb/task/extract_images"
+    autoload :FontInventory, "pdfrb/task/font_inventory"
     autoload :Merge, "pdfrb/task/merge"
     autoload :Optimize, "pdfrb/task/optimize"
     autoload :GenerateCorpus, "pdfrb/task/generate_corpus"
