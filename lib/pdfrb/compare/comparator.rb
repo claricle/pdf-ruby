@@ -87,25 +87,28 @@ module Pdfrb
         left_fonts = inventory_fonts(left)
         right_fonts = inventory_fonts(right)
 
+        common = (left_fonts.keys & right_fonts.keys).sort
+        changed = common.filter_map do |font|
+          next if left_fonts[font] == right_fonts[font]
+
+          { font: font, left: left_fonts[font], right: right_fonts[font] }
+        end
+
         {
-          added: (right_fonts - left_fonts).sort,
-          removed: (left_fonts - right_fonts).sort,
-          common: (left_fonts & right_fonts).sort,
+          added: (right_fonts.keys - left_fonts.keys).sort,
+          removed: (left_fonts.keys - right_fonts.keys).sort,
+          common: common,
+          changed: changed,
         }
       end
 
       def inventory_fonts(doc)
-        fonts = Set.new
-        doc.each_indirect_of(Pdfrb::Model::Cos::Dictionary) do |obj|
-          next unless obj[:Type] == :Font
-
-          name = obj[:BaseFont] || obj[:Name] || "Unknown"
-          subtype = obj[:Subtype] || "Unknown"
-          fonts << "#{subtype}:#{name}"
+        Pdfrb::Task::FontInventory.call(doc).to_h do |entry|
+          [entry.base_font || "Unknown",
+           { embedded: entry.embedded, program: entry.font_program }]
         end
-        fonts.to_a
       rescue StandardError
-        []
+        {}
       end
 
       def image_count_delta(left, right)

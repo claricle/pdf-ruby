@@ -25,6 +25,7 @@ module Pdfrb
         return false unless @page_count_delta.zero?
         return false unless @per_page_text_diffs.empty?
         return false unless @font_diff[:added].empty? && @font_diff[:removed].empty?
+        return false unless Array(@font_diff[:changed]).empty?
         return false unless @image_count_delta.zero?
         return false unless @structural_diffs.empty?
 
@@ -67,11 +68,13 @@ module Pdfrb
       end
 
       def summary
+        font_changes = @font_diff[:added].length + @font_diff[:removed].length +
+          Array(@font_diff[:changed]).length
         status = equivalent? ? "EQUIVALENT" : "DIFFERENT"
         sim = (similarity * 100).round(1)
         "#{status} (#{sim}% similarity, page_delta=#{@page_count_delta}, " \
           "text_diffs=#{@per_page_text_diffs.length}, " \
-          "font_changes=#{@font_diff[:added].length + @font_diff[:removed].length})"
+          "font_changes=#{font_changes})"
       end
     end
   end

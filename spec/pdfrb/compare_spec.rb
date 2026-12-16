@@ -54,6 +54,73 @@ RSpec.describe Pdfrb::Compare do
     end
   end
 
+  describe "font comparison" do
+    def font_pdf(name, program: nil)
+      doc = Pdfrb::Document.new
+      font = doc.add({ Type: :Font, Subtype: :Type1, BaseFont: name })
+      if program
+        stream = doc.add({ Subtype: :Type1C }, type: Pdfrb::Model::Cos::Stream)
+        stream.stream = "font program bytes"
+        key = program == :cff ? :FontFile3 : :FontFile2
+        font[:FontDescriptor] = doc.add({ Type: :FontDescriptor, key => stream.ref }).ref
+      end
+      doc.pages.add[:Resources] = { Font: { F1: font.ref } }
+      # Unused indirect fonts must not appear in the resource inventory.
+      doc.add({ Type: :Font, Subtype: :Type1, BaseFont: :Unused })
+      io = StringIO.new
+      doc.write(io: io)
+      io.string
+    end
+
+    it "reports embedding lost for the same base font" do
+      left = font_pdf(:"ABCDEF+Example", program: :cff)
+      right = font_pdf(:Example)
+      report = described_class.compare(left, right)
+
+      expect(report.font_diff).to eq(
+        added: [], removed: [], common: ["Example"],
+        changed: [{ font: "Example",
+                    left: { embedded: true, program: :cff },
+                    right: { embedded: false, program: nil } }]
+      )
+      expect(report.equivalent?).to be false
+      expect(report.summary).to include("DIFFERENT", "font_changes=1")
+    end
+
+    it "reports a font program change with embedding preserved" do
+      left = font_pdf(:"ABCDEF+Example", program: :cff)
+      right = font_pdf(:"GHIJKL+Example", program: :truetype)
+      report = described_class.compare(left, right)
+
+      expect(report.font_diff).to eq(
+        added: [], removed: [], common: ["Example"],
+        changed: [{ font: "Example",
+                    left: { embedded: true, program: :cff },
+                    right: { embedded: true, program: :truetype } }]
+      )
+      expect(report.equivalent?).to be false
+      expect(report.summary).to include("DIFFERENT", "font_changes=1")
+    end
+
+    it "ignores subset tag changes when the font properties match" do
+      left = font_pdf(:"ABCDEF+Example", program: :cff)
+      right = font_pdf(:"GHIJKL+Example", program: :cff)
+      report = described_class.compare(left, right)
+
+      expect(report.font_diff).to eq(added: [], removed: [], common: ["Example"], changed: [])
+      expect(report.equivalent?).to be true
+      expect(report.summary).to include("font_changes=0")
+    end
+
+    it "reports added and removed base font names" do
+      report = described_class.compare(font_pdf(:"ABCDEF+First"), font_pdf(:Second))
+
+      expect(report.font_diff).to eq(added: ["Second"], removed: ["First"], common: [], changed: [])
+      expect(report.equivalent?).to be false
+      expect(report.summary).to include("font_changes=2")
+    end
+  end
+
   describe ".equivalent?" do
     it "returns true for identical docs" do
       expect(described_class.equivalent?(doc_a, doc_a_copy)).to be true
