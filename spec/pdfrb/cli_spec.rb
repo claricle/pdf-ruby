@@ -146,6 +146,29 @@ RSpec.describe "pdfrb CLI" do
     expect(merged.pages.count).to eq(2)
   end
 
+  it "fonts lists embedded and referenced fonts of a parsed document" do
+    path = File.join(tmpdir, "fonts.pdf")
+    name = "CliFontTest".encode(Encoding::UTF_16BE).b
+    name_table = [0, 1, 18].pack("n3") +
+      [3, 1, 0x409, 6, name.bytesize, 0].pack("n6") + name
+    bytes = Pdfrb::Font::Sfnt.rebuild("\x00\x01\x00\x00".b, [["name", name_table]])
+    doc = Pdfrb::Document.new
+    doc.pages.add
+    doc.fonts.add("Helvetica")
+    doc.fonts.add(StringIO.new(bytes))
+    doc.write(path)
+
+    out, status = run_cli("fonts", path)
+    rows = out.lines.map { |line| line.strip.split("\t") }
+
+    expect(status.success?).to be(true)
+    expect(rows.find { |row| row[0] == "Helvetica" }).to eq(
+      ["Helvetica", "Type1", "referenced", "-", "pages 1"]
+    )
+    embedded = rows.find { |row| row[0].end_with?("+CliFontTest") }
+    expect(embedded).to match([/\A[A-Z]{6}\+CliFontTest\z/, "TrueType", "embedded", "truetype", "pages 1"])
+  end
+
   it "images lists nothing for a text-only doc" do
     path = File.join(tmpdir, "a.pdf")
     make_pdf(path: path)
