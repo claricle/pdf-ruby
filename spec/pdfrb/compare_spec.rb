@@ -55,8 +55,7 @@ RSpec.describe Pdfrb::Compare do
   end
 
   describe "font comparison" do
-    def font_pdf(name, program: nil)
-      doc = Pdfrb::Document.new
+    def font_resource(doc, name, program)
       font = doc.add({ Type: :Font, Subtype: :Type1, BaseFont: name })
       if program
         stream = doc.add({ Subtype: :Type1C }, type: Pdfrb::Model::Cos::Stream)
@@ -64,12 +63,54 @@ RSpec.describe Pdfrb::Compare do
         key = program == :cff ? :FontFile3 : :FontFile2
         font[:FontDescriptor] = doc.add({ Type: :FontDescriptor, key => stream.ref }).ref
       end
-      doc.pages.add[:Resources] = { Font: { F1: font.ref } }
+      font.ref
+    end
+
+    def font_pdf(name, program: nil, programs: [program])
+      doc = Pdfrb::Document.new
+      fonts = programs.each_with_index.to_h do |kind, index|
+        [:"F#{index}", font_resource(doc, name, kind)]
+      end
+      doc.pages.add[:Resources] = { Font: fonts }
       # Unused indirect fonts must not appear in the resource inventory.
       doc.add({ Type: :Font, Subtype: :Type1, BaseFont: :Unused })
       io = StringIO.new
       doc.write(io: io)
       io.string
+    end
+
+    it "reports embedding lost from one of two fonts with the same name" do
+      left = font_pdf(:Dup, programs: [:cff, nil])
+      right = font_pdf(:Dup, programs: [nil, nil])
+      report = described_class.compare(left, right)
+
+      expect(report.font_diff[:changed]).to eq([
+                                                 { font: "Dup", left: { embedded: true, program: :cff },
+                                                   right: { embedded: false, program: nil } },
+                                               ])
+      expect(report.equivalent?).to be false
+      expect(report.summary).to include("font_changes=1")
+    end
+
+    it "ignores resource order for fonts with the same name" do
+      left = font_pdf(:Dup, programs: [:cff, nil])
+      right = font_pdf(:Dup, programs: [nil, :cff])
+      report = described_class.compare(left, right)
+
+      expect(report.font_diff).to eq(added: [], removed: [], common: ["Dup"], changed: [])
+      expect(report.equivalent?).to be true
+    end
+
+    it "counts an unpaired same-name font as removed or added" do
+      both = font_pdf(:Dup, programs: [:cff, nil])
+      single = font_pdf(:Dup)
+
+      expect(described_class.compare(both, single).font_diff).to eq(
+        added: [], removed: ["Dup"], common: ["Dup"], changed: []
+      )
+      expect(described_class.compare(single, both).font_diff).to eq(
+        added: ["Dup"], removed: [], common: ["Dup"], changed: []
+      )
     end
 
     it "reports embedding lost for the same base font" do

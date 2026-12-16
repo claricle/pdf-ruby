@@ -88,27 +88,43 @@ module Pdfrb
         right_fonts = inventory_fonts(right)
 
         common = (left_fonts.keys & right_fonts.keys).sort
-        changed = common.filter_map do |font|
-          next if left_fonts[font] == right_fonts[font]
-
-          { font: font, left: left_fonts[font], right: right_fonts[font] }
+        added = right_fonts.keys - left_fonts.keys
+        removed = left_fonts.keys - right_fonts.keys
+        changed = common.flat_map do |font|
+          left_counts = left_fonts[font].tally
+          right_counts = right_fonts[font].tally
+          before = unmatched_fonts(left_counts, right_counts)
+          after = unmatched_fonts(right_counts, left_counts)
+          pairs = [before.length, after.length].min
+          removed.concat([font] * (before.length - pairs))
+          added.concat([font] * (after.length - pairs))
+          Array.new(pairs) do |index|
+            { font: font, left: before[index], right: after[index] }
+          end
         end
 
         {
-          added: (right_fonts.keys - left_fonts.keys).sort,
-          removed: (left_fonts.keys - right_fonts.keys).sort,
+          added: added.sort,
+          removed: removed.sort,
           common: common,
           changed: changed,
         }
       end
 
       def inventory_fonts(doc)
-        Pdfrb::Task::FontInventory.call(doc).to_h do |entry|
-          [entry.base_font || "Unknown",
-           { embedded: entry.embedded, program: entry.font_program }]
+        Pdfrb::Task::FontInventory.call(doc).each_with_object({}) do |entry, fonts|
+          variants = fonts[entry.base_font || "Unknown"] ||= []
+          variants << { embedded: entry.embedded, program: entry.font_program }
         end
       rescue StandardError
         {}
+      end
+
+      # Cancel identical occurrences before pairing the remaining variants in stable order.
+      def unmatched_fonts(counts, other)
+        counts.flat_map do |properties, count|
+          [properties] * [count - other.fetch(properties, 0), 0].max
+        end.sort_by { |properties| [properties[:embedded] ? 1 : 0, properties[:program].to_s] }
       end
 
       def image_count_delta(left, right)
