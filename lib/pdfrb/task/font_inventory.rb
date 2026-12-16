@@ -64,17 +64,24 @@ module Pdfrb
         nil
       end
 
+      def resource_dictionary(value)
+        dictionary(value)
+      rescue Pdfrb::Error
+        # Only this branch is unreadable. Sibling resources may still contain fonts.
+        {}
+      end
+
       def each_font(page, &)
         pending = [inherited_resources(page)]
         seen = {}.compare_by_identity
         until pending.empty?
-          resources = dictionary(pending.pop)
+          resources = resource_dictionary(pending.pop)
           next if seen[resources]
 
           seen[resources] = true
-          dictionary(resources[:Font]).each_value(&)
-          dictionary(resources[:XObject]).each_value do |ref|
-            xobject = dictionary(ref)
+          resource_dictionary(resources[:Font]).each_value(&)
+          resource_dictionary(resources[:XObject]).each_value do |ref|
+            xobject = resource_dictionary(ref)
             pending << xobject[:Resources] if @document.resolve(xobject[:Subtype]) == :Form
           end
         end

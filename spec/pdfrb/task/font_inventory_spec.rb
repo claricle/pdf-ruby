@@ -6,9 +6,14 @@ require "stringio"
 RSpec.describe Pdfrb::Task::FontInventory do
   let(:doc) { Pdfrb::Document.new }
 
-  def parsed(document)
+  def parsed(document, corrupt: nil)
     output = StringIO.new("".b)
     document.write(io: output)
+    if corrupt
+      # Destroy just the header so the xref offsets of other objects stay valid.
+      header = "#{corrupt.oid} #{corrupt.gen} obj"
+      output.string.sub!(/^#{header}\b/, "%" * header.bytesize)
+    end
     Pdfrb::Document.new(io: StringIO.new(output.string))
   end
 
@@ -86,6 +91,25 @@ RSpec.describe Pdfrb::Task::FontInventory do
     expect(entries.size).to eq(1)
     expect(entries.first.to_h).to include(base_font: "FormFont", subset_tag: "ABCDEF",
                                           page_indices: [0, 1])
+  end
+
+  it "still finds Form fonts when the page font dictionary cannot be loaded" do
+    fonts = doc.add({ F1: font.ref })
+    nested = form({ Font: { F2: font(:Courier).ref } })
+    doc.pages.add[:Resources] = { Font: fonts.ref, XObject: { X: nested.ref } }
+
+    entries = described_class.call(parsed(doc, corrupt: fonts))
+    expect(entries.map(&:base_font)).to eq(["Courier"])
+  end
+
+  it "keeps page and sibling Form fonts when an XObject cannot be loaded" do
+    broken = form({ Font: { F1: font(:Times).ref } })
+    sibling = form({ Font: { F2: font(:Courier).ref } })
+    doc.pages.add[:Resources] = { Font: { F3: font.ref },
+                                  XObject: { Broken: broken.ref, Sibling: sibling.ref } }
+
+    entries = described_class.call(parsed(doc, corrupt: broken))
+    expect(entries.map(&:base_font)).to contain_exactly("Helvetica", "Courier")
   end
 
   it "deduplicates object ids across aliases and keeps distinct same-name fonts" do
