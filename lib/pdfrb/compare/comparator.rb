@@ -87,25 +87,44 @@ module Pdfrb
         left_fonts = inventory_fonts(left)
         right_fonts = inventory_fonts(right)
 
+        common = (left_fonts.keys & right_fonts.keys).sort
+        added = right_fonts.keys - left_fonts.keys
+        removed = left_fonts.keys - right_fonts.keys
+        changed = common.flat_map do |font|
+          left_counts = left_fonts[font].tally
+          right_counts = right_fonts[font].tally
+          before = unmatched_fonts(left_counts, right_counts)
+          after = unmatched_fonts(right_counts, left_counts)
+          pairs = [before.length, after.length].min
+          removed.concat([font] * (before.length - pairs))
+          added.concat([font] * (after.length - pairs))
+          Array.new(pairs) do |index|
+            { font: font, left: before[index], right: after[index] }
+          end
+        end
+
         {
-          added: (right_fonts - left_fonts).sort,
-          removed: (left_fonts - right_fonts).sort,
-          common: (left_fonts & right_fonts).sort,
+          added: added.sort,
+          removed: removed.sort,
+          common: common,
+          changed: changed,
         }
       end
 
       def inventory_fonts(doc)
-        fonts = Set.new
-        doc.each_indirect_of(Pdfrb::Model::Cos::Dictionary) do |obj|
-          next unless obj[:Type] == :Font
-
-          name = obj[:BaseFont] || obj[:Name] || "Unknown"
-          subtype = obj[:Subtype] || "Unknown"
-          fonts << "#{subtype}:#{name}"
+        Pdfrb::Task::FontInventory.call(doc).each_with_object({}) do |entry, fonts|
+          variants = fonts[entry.base_font || "Unknown"] ||= []
+          variants << { embedded: entry.embedded, program: entry.font_program }
         end
-        fonts.to_a
       rescue StandardError
-        []
+        {}
+      end
+
+      # Cancel identical occurrences before pairing the remaining variants in stable order.
+      def unmatched_fonts(counts, other)
+        counts.flat_map do |properties, count|
+          [properties] * [count - other.fetch(properties, 0), 0].max
+        end.sort_by { |properties| [properties[:embedded] ? 1 : 0, properties[:program].to_s] }
       end
 
       def image_count_delta(left, right)
