@@ -198,7 +198,9 @@ module Pdfrb
         overrides[:soft_mask] = (mask == :None ? nil : mask) unless mask.nil?
         dash = entry_of(params, :D)
         if dash_pair?(dash)
-          overrides[:dash_pattern] = [dash.to_a[0].to_a, dash.to_a[1].to_i]
+          # Array#to_a returns the receiver: dup so the state never shares
+          # the resource's array.
+          overrides[:dash_pattern] = [dash.to_a[0].to_a.dup, dash.to_a[1].to_i]
         elsif !dash.nil?
           @warnings << InvalidExtGState.new(key: :D, value: dash, page: @page)
         end

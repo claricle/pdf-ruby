@@ -262,6 +262,20 @@ RSpec.describe Pdfrb::Content::Processor, "#apply_extgstate and #paint_shading" 
     expect(processor.warnings).to all(be_a(described_class::InvalidExtGState))
   end
 
+  it "copies the ExtGState /D dash array so changing the graphics state leaves typed resources alone" do
+    res = Pdfrb::Model::Type::Resources.new({ ExtGState: { G: { D: [[3, 1], 2] } } })
+    recorder_class.new.process("/G gs", resources: res).graphics_state.dash_pattern[0] << 99
+    expect(res[:ExtGState][:G][:D].to_a[0].to_a).to eq([3, 1])
+    fresh = recorder_class.new.process("/G gs", resources: res)
+    expect(fresh.graphics_state.dash_pattern).to eq([[3, 1], 2])
+  end
+
+  it "copies the ExtGState /D dash array so changing the graphics state leaves a plain Hash alone" do
+    res = { ExtGState: { G: { D: [[3, 1], 2] } } }
+    recorder_class.new.process("/G gs", resources: res).graphics_state.dash_pattern[0] << 42
+    expect(res).to eq({ ExtGState: { G: { D: [[3, 1], 2] } } })
+  end
+
   it "warns and skips the hook for invalid shadings and non-dictionary entries" do
     res = Pdfrb::Model::Type::Resources.new({ Shading: { S1: { ShadingType: 9 }, S2: {}, S3: 5 } })
     processor = recorder_class.new
