@@ -49,10 +49,7 @@ module FuzzHelpers
     bytes
   end
 
-  CONTENT_MUTATIONS = %i[
-    truncated_operands unbalanced_q unbalanced_bt broken_inline_image
-    huge_numbers deep_arrays deep_dicts
-  ].freeze
+  CONTENT_MUTATIONS = %i[truncated_operands unbalanced_q unbalanced_bt broken_inline_image huge_numbers deep_arrays deep_dicts].freeze
 
   CONTENT_SEED_STREAMS = [
     "q\n1 0 0 1 10 20 cm\n0 0 10 10 re\nf\nQ\n",
@@ -65,34 +62,41 @@ module FuzzHelpers
     CONTENT_SEED_STREAMS.sample(random: random)
   end
 
+  BROKEN_INLINE_IMAGES = ["BI /W 2 /H", "BI /W 2 /H 2 ID abc", "BI ID EI", "BI /W ID \x00\xFF EI", "BI /F [/AHx /Fl] ID zz"].map { |s| s.b.freeze }.freeze
+
+  # Depths straddle the default parser.max_nesting_depth of 100, so some
+  # cases reach the processor and others hit the nesting limit.
   def mutate_content(source, mutation, random)
-    bytes = source.dup
     case mutation
     when :truncated_operands
       # Cut mid-stream so operands are left without their operator.
-      bytes = bytes.byteslice(0, random.rand(1..bytes.bytesize))
+      source.byteslice(0, random.rand(1..source.bytesize))
     when :unbalanced_q
-      bytes = (random.rand(2) == 0 ? "Q\n" * random.rand(1..50) : "q\n" * random.rand(1..2000)) + bytes
+      unbalanced("q", "Q", random) + source
     when :unbalanced_bt
-      bytes = (random.rand(2) == 0 ? "ET\n" * random.rand(1..50) : "BT\n" * random.rand(1..2000)) + bytes
+      unbalanced("BT", "ET", random) + source
     when :broken_inline_image
-      broken = ["BI /W 2 /H", "BI /W 2 /H 2 ID abc", "BI ID EI", "BI /W ID \x00\xFF EI", "BI /F [/AHx /Fl] ID zz"].sample(random: random)
-      bytes = bytes + broken.b
+      source + BROKEN_INLINE_IMAGES.sample(random: random)
     when :huge_numbers
-      digits = "9" * random.rand(20..4000)
-      bytes = "#{digits} #{digits}.#{digits} -#{digits} 1e999 #{digits} #{digits} cm\n#{digits} 0 Td\n".b + bytes
+      d = "9" * random.rand(20..4000)
+      "#{d} #{d}.#{d} -#{d} 1e999 #{d} #{d} cm\n#{d} 0 Td\n".b + source
     when :deep_arrays
       depth = random.rand(50..5000)
-      bytes = ("[" * depth).b + bytes
-      bytes = ("[" * depth + "]" * depth + " TJ\n").b + bytes if random.rand(2) == 0
+      nested = random.rand(2).zero? ? "#{'[' * depth}#{']' * depth} TJ\n" : "[" * depth
+      nested.b + source
     when :deep_dicts
       depth = random.rand(50..5000)
-      bytes = ("<< /K " * depth).b + bytes
-      bytes = ("<< /K " * depth + "1" + " >>" * depth + " BDC\n").b + bytes if random.rand(2) == 0
+      nested = random.rand(2).zero? ? "/K #{'<< /K ' * depth}1#{' >>' * depth} BDC\n" : "<< /K " * depth
+      nested.b + source
     else
       raise ArgumentError, "unknown content mutation: #{mutation}"
     end
-    bytes
+  end
+
+  # Many opening operators, or a few closing ones with nothing to close.
+  def unbalanced(open, close, random)
+    text = random.rand(2).zero? ? "#{open}\n" * random.rand(1..2000) : "#{close}\n" * random.rand(1..50)
+    text.b
   end
 
   def process_content(bytes)

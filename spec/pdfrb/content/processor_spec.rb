@@ -106,6 +106,22 @@ RSpec.describe Pdfrb::Content::Processor do
 
     expect { processor.process("[[]] TJ") }.to raise_error(Pdfrb::ParseError, /nesting depth/)
   end
+
+  it "raises a positioned syntax error for too few operands" do
+    expect { described_class.new.process("q << /K 1 >> BDC") }
+      .to raise_error(Pdfrb::SyntaxError, "operator BDC takes 2 operands, got 1") { |error|
+        expect(error.source_position).to eq(16)
+      }
+  end
+
+  it "raises a syntax error for too many operands" do
+    expect { described_class.new.process("1 2 3 Td") }
+      .to raise_error(Pdfrb::SyntaxError, /Td takes 2 operands, got 3/)
+  end
+
+  it "accepts any operand count for operators with a rest parameter" do
+    expect(described_class.new.process("1 2 q 0.5 scn 1 Q").state_stack).to be_empty
+  end
 end
 
 RSpec.describe Pdfrb::Content::Processor, "#process" do

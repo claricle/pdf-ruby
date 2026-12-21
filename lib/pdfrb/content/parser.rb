@@ -182,8 +182,10 @@ module Pdfrb
         end
       end
 
+      # +tok+ is nil when the stream ends right after a dict or inline
+      # image key; the caller then reports the unterminated container.
       def token_value(tok)
-        case tok.type
+        case tok&.type
         when :name then Pdfrb::Model::Cos::NameEncoding.decode(tok.value)
         when :integer, :real, :true, :false, :null then tok.value
         when :string, :hex_string then tok.value
