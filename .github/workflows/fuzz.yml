@@ -5,10 +5,10 @@ on:
     paths:
       - "lib/**"
       - "spec/fuzz/**"
-      - "spec/pdfrb/fuzz/**"
+      - "spec/eikogram/pdf/fuzz/**"
       - "spec/support/**"
       - "Gemfile"
-      - "pdfrb.gemspec"
+      - "eikogram-pdf.gemspec"
       - ".github/workflows/fuzz.yml"
   schedule:
     - cron: "23 3 * * *"
@@ -22,9 +22,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
-      PDFRB_FUZZ_SEED: "1018"
-      PDFRB_RESOURCE_SEED: "139"
-      PDFRB_RESOURCE_ITERATIONS: ${{ github.event_name == 'schedule' && '1000' || '32' }}
+      EIKOGRAM_PDF_FUZZ_SEED: "1018"
+      EIKOGRAM_PDF_RESOURCE_SEED: "139"
+      EIKOGRAM_PDF_RESOURCE_ITERATIONS: ${{ github.event_name == 'schedule' && '1000' || '32' }}
     steps:
       - uses: actions/checkout@v4
       - uses: ruby/setup-ruby@v1
@@ -37,4 +37,4 @@ jobs:
           # Hard process limits supplement the per-example timeouts.
           # Failure or termination must fail the job.
           ulimit -v 2097152
-          timeout 180s bundle exec rspec spec/fuzz spec/pdfrb/fuzz
+          timeout 180s bundle exec rspec spec/fuzz spec/eikogram/pdf/fuzz

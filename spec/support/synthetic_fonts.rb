@@ -77,14 +77,14 @@ module SyntheticFonts
   end
 
   def otf_bytes
-    Pdfrb::Font::Sfnt.rebuild(
+    Eikogram::Pdf::Font::Sfnt.rebuild(
       "OTTO".b,
       [["CFF ", cff_table], ["cmap", cmap_table], ["name", name_table]]
     )
   end
 
   def ttf_bytes
-    Pdfrb::Font::Sfnt.rebuild(
+    Eikogram::Pdf::Font::Sfnt.rebuild(
       "\x00\x01\x00\x00".b, [["name", name_table]]
     )
   end

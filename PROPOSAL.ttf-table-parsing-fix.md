@@ -2,7 +2,7 @@
 
 ## Summary
 
-`Pdfrb::Font::TrueType::File#table("cmap")` returns a raw `String` of
+`Eikogram::Pdf::Font::TrueType::File#table("cmap")` returns a raw `String` of
 table bytes instead of a parsed table object. This breaks
 `Fonts#glyph_width`, `Fonts#glyph_widths`, `Fonts#measure_text`, and
 `Fonts#extract_ttf_widths` for all TrueType/OpenType fonts.
@@ -12,7 +12,7 @@ table bytes instead of a parsed table object. This breaks
 In `extract_ttf_widths` (fonts.rb:380-400):
 
 ```ruby
-ttf = Pdfrb::Font::TrueType::File.new(data)
+ttf = Eikogram::Pdf::Font::TrueType::File.new(data)
 cmap = ttf.table("cmap")     # Returns: String (raw bytes)
 hmtx = ttf.table("hmtx")     # Returns: String (raw bytes)
 
@@ -25,12 +25,12 @@ a String, not a parsed `CmapTable` object with a `glyph_id_for` method.
 ## Reproduction
 
 ```ruby
-require "pdfrb"
-doc = Pdfrb::Document.new
+require "eikogram/pdf"
+doc = Eikogram::Pdf::Document.new
 font = doc.fonts.add("/System/Library/Fonts/Supplemental/Arial.ttf")
 doc.fonts.glyph_width(font, 65)
 # => 0  (should be ~667 for 'A' in Arial)
-# Warning: pdfrb: could not extract TTF widths: undefined method
+# Warning: eikogram-pdf: could not extract TTF widths: undefined method
 #          'glyph_id_for' for an instance of String
 ```
 
@@ -46,7 +46,7 @@ AFM data, not TTF parsing.
 - Font embedding (FontFile2) may have incorrect /Widths array.
 
 This blocks the `idml` gem from:
-- Using pdfrb's measurement API (TODO 63)
+- Using eikogram-pdf's measurement API (TODO 63)
 - Replacing Fontisan (the idml gem keeps fontisan as a fallback)
 - Producing correct PDFs with embedded TrueType fonts
 
@@ -55,7 +55,7 @@ This blocks the `idml` gem from:
 `TrueType::File#table(name)` should return a parsed table object:
 
 ```ruby
-class Pdfrb::Font::TrueType::File
+class Eikogram::Pdf::Font::TrueType::File
   def table(name)
     entry = @tables[name]
     return nil unless entry
@@ -107,6 +107,6 @@ end
 
 ## Priority
 
-**Critical** — this is the #1 bug blocking pdfrb adoption for the idml
+**Critical** — this is the #1 bug blocking eikogram-pdf adoption for the idml
 gem. Without TTF parsing, glyph widths are wrong, text measurement
 fails, and font embedding produces incorrect PDFs.

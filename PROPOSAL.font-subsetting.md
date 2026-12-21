@@ -3,7 +3,7 @@
 ## Summary
 
 Automatically subset embedded TrueType/OpenType fonts to include only
-the glyphs actually used in the document. pdfrb 0.18.0 already tracks
+the glyphs actually used in the document. eikogram-pdf 0.18.0 already tracks
 `Fonts#used_codepoints` — extend this to drive the font subsetting
 during serialization.
 
@@ -19,7 +19,7 @@ This is critical for:
 - PDF/A compliance (font embedding is mandatory, but subsetting is best practice)
 - Batch processing (many small PDFs)
 
-## Current state in pdfrb 0.18.0
+## Current state in eikogram-pdf 0.18.0
 
 - `Fonts#used_codepoints` — tracks which Unicode codepoints have been
   encoded via `encode_text`. ✓
@@ -83,7 +83,7 @@ algorithm from `fontTools.subset` (Python).
 ## Usage example
 
 ```ruby
-doc = Pdfrb::Document.new
+doc = Eikogram::Pdf::Document.new
 font = doc.fonts.add("/path/to/MinionPro-Regular.otf")
 page = doc.pages.add
 page.canvas.text("Hello, World!", at: [72, 720], font: font, size: 12)
