@@ -61,8 +61,10 @@ module Pdfrb
         # that names a page or resources replaces them.
         if page || resources
           @page = page
-          @resources = resources || (page.resources if page.is_a?(Pdfrb::Model::Type::Page))
-          @document = [@resources, page].find { |o| o.is_a?(Pdfrb::Model::Object) && o.document }&.document
+          resources ||= (page.resources if page.is_a?(Pdfrb::Model::Type::Page))
+          @document = [resources, page].find { |o| o.is_a?(Pdfrb::Model::Object) && o.document }&.document
+          # Parsed pages often hold /Resources as an indirect reference.
+          @resources = resolve_reference(resources)
         end
         Parser.parse(io_or_string, config: @config).each_invocation do |op_class, operands|
           if op_class.is_a?(Operator::Unknown)

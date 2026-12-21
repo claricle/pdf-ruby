@@ -320,4 +320,25 @@ RSpec.describe Pdfrb::Content::Processor, "#apply_extgstate and #paint_shading" 
       expect(processor.drawn.first.first.shading_type).to eq(2)
     end
   end
+
+  context "with an indirect /Resources and indirect category dictionaries" do
+    def parsed_page
+      doc = Pdfrb::Document.new
+      gs = doc.add({ Type: :ExtGState, CA: 0.5 })
+      sh = doc.add({ ShadingType: 2, ColorSpace: :DeviceRGB, Coords: [0, 0, 1, 1] })
+      shadings = doc.add({ S: sh.ref })
+      res = doc.add({ ExtGState: { G: gs.ref }, Shading: shadings.ref })
+      doc.pages.add[:Resources] = res.ref
+      output = StringIO.new("".b)
+      doc.write(io: output)
+      Pdfrb::Document.new(io: StringIO.new(output.string)).pages.first
+    end
+
+    it "resolves the page's resources before looking up gs and sh" do
+      processor = recorder_class.new.process("/G gs /S sh", page: parsed_page)
+      expect(processor.warnings).to be_empty
+      expect(processor.graphics_state.stroke_alpha).to eq(0.5)
+      expect(processor.drawn.first.first).to be_a(Pdfrb::Model::Type::ShadingType2)
+    end
+  end
 end
