@@ -8,7 +8,7 @@ Add `Document#structure` facade for building PDF structure trees
 
 ## Motivation
 
-pdfrb 0.3.0 already has Canvas tagged-content support (`tagged`,
+eikogram-pdf 0.3.0 already has Canvas tagged-content support (`tagged`,
 `artifact`, `marked_content`), but lacks the `/StructTreeRoot` assembly
 that ties tagged content sequences into a navigable structure tree.
 Without StructTreeRoot, screen readers cannot navigate the document.
@@ -59,7 +59,7 @@ doc.structure.build!
 ## Implementation outline
 
 ```ruby
-class Pdfrb::Document
+class Eikogram::Pdf::Document
   class Structure
     attr_reader :document, :elements
 
@@ -88,7 +88,7 @@ class Pdfrb::Document
       root_id = allocate_struct_tree_root
       @elements.each { |e| e.build_object(document, root_id) }
       build_parent_tree(root_id)
-      document.catalog[:StructTreeRoot] = Pdfrb::Model::Reference.new(root_id)
+      document.catalog[:StructTreeRoot] = Eikogram::Pdf::Model::Reference.new(root_id)
       document.catalog[:MarkInfo] = { Type: :MarkInfo, Marked: true }
     end
   end

@@ -11,9 +11,9 @@ task default: %i[spec rubocop]
 
 desc "Cross-check PDF/A output against veraPDF (needs verapdf on PATH)"
 task :verapdf do
-  require "pdfrb"
+  require "eikogram/pdf"
   require "stringio"
-  check = Pdfrb::Task::VeraPdfCrossCheck
+  check = Eikogram::Pdf::Task::VeraPdfCrossCheck
   abort "verapdf not found on PATH (brew install verapdf)" unless check.available?
 
   font = [
@@ -22,7 +22,7 @@ task :verapdf do
   ].find { |path| File.file?(path) }
   abort "no system TTF found" unless font
 
-  doc = Pdfrb::Document.new
+  doc = Eikogram::Pdf::Document.new
   doc.enable_pdf_a!(part: 2, conformance: "B")
   font_obj = doc.fonts.add(font)
   doc.pages.add.canvas.text("veraPDF cross-check", at: [72, 720],
@@ -45,7 +45,7 @@ namespace :arlington do
     require "fileutils"
 
     source = File.expand_path("~/src/pdfa/arlington-pdf-model/tsv")
-    dest_root = File.expand_path("data/pdfrb/arlington", __dir__)
+    dest_root = File.expand_path("data/eikogram/pdf/arlington", __dir__)
 
     unless File.directory?(source)
       warn "Arlington source not found at #{source}"

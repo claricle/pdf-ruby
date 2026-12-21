@@ -14,7 +14,7 @@ shapes text character-by-character via a `FontMetrics#glyph_width(cp)`
 method. This requires parsing the TTF `hmtx` table via the `fontisan`
 gem (~200 lines of binary parsing code).
 
-pdfrb 0.18.0 has `Fonts#measure_text(text, font:, size:)` which measures
+eikogram-pdf 0.18.0 has `Fonts#measure_text(text, font:, size:)` which measures
 a full string. But for line breaking, the layout engine needs per-glyph
 widths to know where word boundaries fall and how to distribute space
 across justified lines.
@@ -52,7 +52,7 @@ end
 
 ## Implementation notes
 
-pdfrb already parses the `cmap` and `hmtx` tables during font loading
+eikogram-pdf already parses the `cmap` and `hmtx` tables during font loading
 (for `encode_text` and `measure_text`). The glyph width data is in
 memory — `glyph_width` just needs to expose it.
 
