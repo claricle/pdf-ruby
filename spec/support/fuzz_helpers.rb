@@ -49,6 +49,58 @@ module FuzzHelpers
     bytes
   end
 
+  CONTENT_MUTATIONS = %i[
+    truncated_operands unbalanced_q unbalanced_bt broken_inline_image
+    huge_numbers deep_arrays deep_dicts
+  ].freeze
+
+  CONTENT_SEED_STREAMS = [
+    "q\n1 0 0 1 10 20 cm\n0 0 10 10 re\nf\nQ\n",
+    "BT\n/F1 12 Tf\n72 700 Td\n(Hello) Tj\n[(A) -120 (B)] TJ\nET\n",
+    "q\nBI /W 2 /H 2 /BPC 8 /CS /G ID \x00\x01\x02\x03\nEI\nQ\n",
+    "/P << /MCID 0 >> BDC\n0 0 m 5 5 l 10 0 l h S\nEMC\n",
+  ].map { |s| s.b.freeze }.freeze
+
+  def content_stream_bytes(random)
+    CONTENT_SEED_STREAMS.sample(random: random)
+  end
+
+  def mutate_content(source, mutation, random)
+    bytes = source.dup
+    case mutation
+    when :truncated_operands
+      # Cut mid-stream so operands are left without their operator.
+      bytes = bytes.byteslice(0, random.rand(1..bytes.bytesize))
+    when :unbalanced_q
+      bytes = (random.rand(2) == 0 ? "Q\n" * random.rand(1..50) : "q\n" * random.rand(1..2000)) + bytes
+    when :unbalanced_bt
+      bytes = (random.rand(2) == 0 ? "ET\n" * random.rand(1..50) : "BT\n" * random.rand(1..2000)) + bytes
+    when :broken_inline_image
+      broken = ["BI /W 2 /H", "BI /W 2 /H 2 ID abc", "BI ID EI", "BI /W ID \x00\xFF EI", "BI /F [/AHx /Fl] ID zz"].sample(random: random)
+      bytes = bytes + broken.b
+    when :huge_numbers
+      digits = "9" * random.rand(20..4000)
+      bytes = "#{digits} #{digits}.#{digits} -#{digits} 1e999 #{digits} #{digits} cm\n#{digits} 0 Td\n".b + bytes
+    when :deep_arrays
+      depth = random.rand(50..5000)
+      bytes = ("[" * depth).b + bytes
+      bytes = ("[" * depth + "]" * depth + " TJ\n").b + bytes if random.rand(2) == 0
+    when :deep_dicts
+      depth = random.rand(50..5000)
+      bytes = ("<< /K " * depth).b + bytes
+      bytes = ("<< /K " * depth + "1" + " >>" * depth + " BDC\n").b + bytes if random.rand(2) == 0
+    else
+      raise ArgumentError, "unknown content mutation: #{mutation}"
+    end
+    bytes
+  end
+
+  def process_content(bytes)
+    Pdfrb::Content::Processor.new.process(bytes)
+  rescue Pdfrb::Error => e
+    e
+  end
+
   def read_objects(bytes)
     document = Pdfrb.parse(bytes)
     # Parsing alone leaves the indirect object bodies unread.
