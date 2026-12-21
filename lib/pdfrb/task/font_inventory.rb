@@ -14,13 +14,14 @@ module Pdfrb
 
       def initialize(document)
         @document = document
+        @resources = PageResources.new(document)
       end
 
       def call
         entries = {}
         @document.pages.each_with_index do |page, index|
-          each_font(page) do |font|
-            key = identity(font)
+          @resources.each(page, :Font) do |_name, font|
+            key = @resources.identity(font)
             entry = entries[key] ||= describe_font(font)
             entry.page_indices << index unless entry.page_indices.last == index
           end
@@ -34,62 +35,9 @@ module Pdfrb
 
       private
 
-      def identity(object)
-        if object.respond_to?(:oid) && object.oid.positive?
-          [:indirect, object.oid]
-        else
-          [:direct, object.object_id]
-        end
-      end
-
-      def dictionary(value)
-        object = @document.resolve(value)
-        object = object.value if object.is_a?(Pdfrb::Model::Cos::Dictionary)
-        object.is_a?(Hash) ? object : {}
-      end
-
-      def inherited_resources(page)
-        seen = {}
-        node = page
-        while node
-          key = identity(node)
-          break if seen[key]
-
-          seen[key] = true
-          dict = dictionary(node)
-          return dict[:Resources] unless dict[:Resources].nil?
-
-          node = @document.resolve(dict[:Parent])
-        end
-        nil
-      end
-
-      def resource_dictionary(value)
-        dictionary(value)
-      rescue Pdfrb::Error
-        # Only this branch is unreadable. Sibling resources may still contain fonts.
-        {}
-      end
-
-      def each_font(page, &)
-        pending = [inherited_resources(page)]
-        seen = {}.compare_by_identity
-        until pending.empty?
-          resources = resource_dictionary(pending.pop)
-          next if seen[resources]
-
-          seen[resources] = true
-          resource_dictionary(resources[:Font]).each_value(&)
-          resource_dictionary(resources[:XObject]).each_value do |ref|
-            xobject = resource_dictionary(ref)
-            pending << xobject[:Resources] if @document.resolve(xobject[:Subtype]) == :Form
-          end
-        end
-      end
-
       def describe_font(reference)
         entry = Entry.new(embedded: false, page_indices: [])
-        value = dictionary(reference)
+        value = @resources.dictionary(reference)
         name = @document.resolve(value[:BaseFont])
         if name.is_a?(Symbol) || name.is_a?(String)
           tag, base = name.to_s.match(/\A([A-Z]{6})\+(.+)\z/)&.captures
@@ -119,7 +67,7 @@ module Pdfrb
           if descendants.is_a?(Array) && !descendants.empty?
             # Parsed CIDFonts are generic dictionaries. Supply the typed view
             # expected by Font#font_program without modifying the source object.
-            value[:DescendantFonts] = [typed_font(dictionary(descendants.first))]
+            value[:DescendantFonts] = [typed_font(@resources.dictionary(descendants.first))]
           end
         end
         typed_font(value)
