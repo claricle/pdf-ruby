@@ -11,7 +11,16 @@ module Pdfrb
     class Processor
       UnsupportedOperator = Data.define(:operator, :page, :offset)
 
-      attr_reader :graphics_state, :state_stack, :warnings
+      # A +gs+ / +sh+ operand that names a resource the page does not have.
+      MissingResource = Data.define(:category, :name, :page)
+
+      EXTGSTATE_SCALARS = {
+        LW: :line_width, LC: :line_cap, LJ: :line_join, ML: :miter_limit,
+        FL: :flatness, CA: :stroke_alpha, ca: :fill_alpha,
+        AIS: :alpha_is_shape, OPM: :overprint_mode
+      }.freeze
+
+      attr_reader :graphics_state, :state_stack, :warnings, :resources
 
       def initialize(config: Pdfrb::Configuration.new)
         @config = config
@@ -20,13 +29,18 @@ module Pdfrb
         @current_path = []
         @pending_clip = nil
         @warnings = []
+        @resources = nil
       end
 
       # Feed +bytes+ (or IO) through the parser, invoking each
       # operator against this processor. Returns self, including accumulated
       # warnings. Page is optional caller-supplied context; offsets are byte
-      # positions in the input stream.
-      def process(io_or_string, page: nil)
+      # positions in the input stream. +resources+ (a Resources dictionary or
+      # Hash) is where +gs+ and +sh+ look names up; it defaults to the page's
+      # (inherited) /Resources. Pass a form's resources when processing a form.
+      def process(io_or_string, page: nil, resources: nil)
+        @page = page
+        @resources = resources || (page.resources if page.is_a?(Pdfrb::Model::Type::Page))
         Parser.parse(io_or_string, config: @config).each_invocation do |op_class, operands|
           if op_class.is_a?(Operator::Unknown)
             @warnings << UnsupportedOperator.new(operator: op_class.name, page: page, offset: op_class.offset)
@@ -82,7 +96,17 @@ module Pdfrb
 
       # ---- Hooks (subclasses override) ----
 
-      def paint_shading(_name); end
+      # +sh+: look the name up in /Shading and hand the typed shading to
+      # #draw_shading with the current graphics state. Override either.
+      def paint_shading(name)
+        shading = typed_shading(lookup_resource(:Shading, name))
+        return draw_shading(shading, @graphics_state) unless shading.nil?
+
+        @warnings << MissingResource.new(category: :Shading, name: name, page: @page)
+      end
+
+      def draw_shading(_shading, _graphics_state); end
+
       def begin_compatibility; end
       def end_compatibility; end
       def glyph_width(_wx, _wy, _bounding_box = nil); end
@@ -96,7 +120,18 @@ module Pdfrb
       def path_close; end
       def path_rectangle(_x, _y, _w, _h); end
       def path_end; end
-      def apply_extgstate(_name); end
+
+      # +gs+: map the named /ExtGState dictionary onto the graphics state.
+      # Only keys present in the dictionary change anything.
+      def apply_extgstate(name)
+        params = lookup_resource(:ExtGState, name)
+        if params.nil?
+          @warnings << MissingResource.new(category: :ExtGState, name: name, page: @page)
+          return
+        end
+
+        update_graphics_state(**extgstate_overrides(params))
+      end
 
       def begin_marked_content(_tag, _properties = nil); end
       def end_marked_content; end
@@ -109,6 +144,57 @@ module Pdfrb
       def inline_image(_image); end
 
       private
+
+      def extgstate_overrides(params)
+        overrides = {}
+        EXTGSTATE_SCALARS.each do |key, slot|
+          value = entry_of(params, key)
+          overrides[slot] = value unless value.nil?
+        end
+        blend = entry_of(params, :BM)
+        blend = blend.to_a.first if blend.is_a?(Array) || blend.is_a?(Pdfrb::Model::PdfArray)
+        overrides[:blend_mode] = blend unless blend.nil?
+        mask = entry_of(params, :SMask)
+        overrides[:soft_mask] = (mask == :None ? nil : mask) unless mask.nil?
+        dash = entry_of(params, :D)
+        overrides[:dash_pattern] = [dash.to_a[0].to_a, dash.to_a[1].to_i] if dash_pair?(dash)
+        # GraphicsState keeps one overprint flag: /OP, else /op.
+        overprint = entry_of(params, :OP)
+        overprint = entry_of(params, :op) if overprint.nil?
+        overrides[:overprint] = overprint unless overprint.nil?
+        overrides
+      end
+
+      def dash_pair?(dash)
+        return false unless dash.is_a?(Array) || dash.is_a?(Pdfrb::Model::PdfArray)
+
+        dash.to_a.length == 2 && !dash.to_a[0].nil?
+      end
+
+      # Resource entries from a plain Hash come back unwrapped; give them the
+      # dictionary class for their /ShadingType. Typed objects pass through.
+      def typed_shading(entry)
+        return entry unless entry.is_a?(Hash)
+
+        klass = case entry[:ShadingType]
+                when 1 then Pdfrb::Model::Type::ShadingType1
+                when 2 then Pdfrb::Model::Type::ShadingType2
+                when 3 then Pdfrb::Model::Type::ShadingType3
+                else Pdfrb::Model::Type::Shading
+                end
+        klass.new(entry)
+      end
+
+      def lookup_resource(category, name)
+        entry_of(entry_of(@resources, category), name)
+      end
+
+      def entry_of(container, key)
+        key = key.to_sym if key.is_a?(String)
+        case container
+        when Pdfrb::Model::Cos::Dictionary, Hash then container[key]
+        end
+      end
 
       # Record independently of overridable path hooks. Each command keeps
       # its CTM because paths can span changes to the graphics state.

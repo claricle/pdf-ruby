@@ -180,3 +180,68 @@ RSpec.describe Pdfrb::Content::Processor, "#process" do
     expect(path.first[1]).to be_frozen
   end
 end
+
+RSpec.describe Pdfrb::Content::Processor, "#apply_extgstate and #paint_shading" do
+  let(:shading_dict) { { ShadingType: 2, ColorSpace: :DeviceRGB, Coords: [0, 0, 1, 1] } }
+  let(:resources) do
+    gs1 = { Type: :ExtGState, CA: 0.5, ca: 0.25, BM: :Multiply, LW: 4, LC: 1, LJ: 2,
+            ML: 7, D: [[3, 1], 2], OP: true, OPM: 1, AIS: true, SMask: :None }
+    Pdfrb::Model::Type::Resources.new({ ExtGState: { GS1: gs1 }, Shading: { Sh1: shading_dict } })
+  end
+  let(:recorder_class) do
+    Class.new(described_class) do
+      attr_reader :drawn
+
+      def draw_shading(shading, graphics_state)
+        (@drawn ||= []) << [shading, graphics_state]
+      end
+    end
+  end
+
+  it "applies ExtGState values on gs and restores them with q/Q" do
+    processor = recorder_class.new
+    processor.process("q /GS1 gs", resources: resources)
+    expect(processor.graphics_state).to have_attributes(
+      stroke_alpha: 0.5, fill_alpha: 0.25, blend_mode: :Multiply,
+      line_width: 4.0, line_cap: 1, line_join: 2, miter_limit: 7.0,
+      dash_pattern: [[3, 1], 2], overprint: true, overprint_mode: 1,
+      alpha_is_shape: true, soft_mask: nil
+    )
+    processor.process("Q")
+    expect(processor.graphics_state).to have_attributes(stroke_alpha: 1.0, fill_alpha: 1.0,
+                                                        blend_mode: :Normal, line_width: 1.0)
+    expect(processor.warnings).to be_empty
+  end
+
+  it "reads resources from the page" do
+    page = Pdfrb::Model::Type::Page.new({ Resources: resources })
+    processor = recorder_class.new
+    processor.process("3 w /GS1 gs", page: page)
+    expect(processor.graphics_state.line_width).to eq(4.0)
+  end
+
+  it "gives sh the typed shading and the current graphics state" do
+    processor = recorder_class.new
+    processor.process("/GS1 gs /Sh1 sh", resources: resources)
+    shading, state = processor.drawn.first
+    expect(shading).to be_a(Pdfrb::Model::Type::Shading)
+    expect(shading.shading_type).to eq(2)
+    expect(state.fill_alpha).to eq(0.25)
+  end
+
+  it "warns about missing resources instead of raising" do
+    processor = recorder_class.new
+    expect { processor.process("/Nope gs /Gone sh", resources: resources) }.not_to raise_error
+    missing = described_class::MissingResource
+    expect(processor.warnings).to eq(
+      [missing.new(category: :ExtGState, name: :Nope, page: nil),
+       missing.new(category: :Shading, name: :Gone, page: nil)],
+    )
+    expect(processor.drawn).to be_nil
+  end
+
+  it "warns when there are no resources at all" do
+    processor = recorder_class.new.process("/GS1 gs")
+    expect(processor.warnings.map(&:category)).to eq([:ExtGState])
+  end
+end
