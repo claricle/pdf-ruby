@@ -88,14 +88,13 @@ module Pdfrb
 
         base = parts_of(parts[1])
         entry.base = family_of(base)
-        entry.components = DEVICE_COMPONENTS[entry.base]
-        entry.components = base_components(base) if entry.components.nil?
-      end
+        # A Pattern cannot be its own base; skipping it also stops cycles.
+        return if entry.base == :Pattern
 
-      def base_components(parts)
-        return unless family_of(parts) == :ICCBased
-
-        icc_count(parts)
+        # The base's count is worked out exactly as for a top-level space.
+        described = Entry.new
+        fill(described, entry.base, base)
+        entry.components = described.components
       end
 
       def icc_count(parts)

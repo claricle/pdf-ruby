@@ -117,6 +117,23 @@ RSpec.describe Pdfrb::Task::ColorSpaceInventory do
     end
   end
 
+  it "takes a Pattern's component count from any base family, but not from a Pattern base" do
+    doc.pages.add[:Resources] = {
+      ColorSpace: { PatSep: [:Pattern, [:Separation, :X, :DeviceRGB, {}]],
+                    PatN: [:Pattern, [:DeviceN, %i[A B], :DeviceCMYK, {}]],
+                    PatIdx: [:Pattern, [:Indexed, :DeviceRGB, 0, "abc"]],
+                    PatPat: [:Pattern, [:Pattern, :DeviceRGB]] },
+    }
+
+    [doc, parsed(doc)].each do |document|
+      entries = inventory(document)
+      expect(entries["PatSep"].to_h).to include(family: :Pattern, base: :Separation, components: 1)
+      expect(entries["PatN"].to_h).to include(base: :DeviceN, components: 2)
+      expect(entries["PatIdx"].to_h).to include(base: :Indexed, components: 1)
+      expect(entries["PatPat"].to_h).to include(base: :Pattern, components: nil)
+    end
+  end
+
   it "walks nested and cyclic Forms and inherited resources" do
     inner = form({ ColorSpace: { InnerCS: [:Separation, :Gold, :DeviceRGB, {}] } })
     outer = form({ XObject: { Inner: inner.ref } })
