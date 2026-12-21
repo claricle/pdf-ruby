@@ -96,6 +96,27 @@ RSpec.describe Pdfrb::Task::ColorSpaceInventory do
     end
   end
 
+  it "unwraps indirect names and integers in families, ICC N, bases and colorants" do
+    rgb = doc.add(:DeviceRGB)
+    spot = doc.add(:Spot)
+    profile = icc(doc.add(4).ref)
+    doc.pages.add[:Resources] = {
+      ColorSpace: { CSRef: rgb.ref,
+                    ICCNRef: [:ICCBased, profile.ref],
+                    IdxRef: [:Indexed, rgb.ref, 0, "abc"],
+                    SepRef: [:Separation, spot.ref, rgb.ref, {}] },
+    }
+
+    [doc, parsed(doc)].each do |document|
+      entries = inventory(document)
+      expect(entries["CSRef"].to_h).to include(family: :DeviceRGB, components: 3)
+      expect(entries["ICCNRef"].to_h).to include(family: :ICCBased, icc_n: 4, components: 4)
+      expect(entries["IdxRef"].to_h).to include(family: :Indexed, base: :DeviceRGB)
+      expect(entries["SepRef"].to_h).to include(colorant_names: ["Spot"], components: 1,
+                                                alternate: :DeviceRGB)
+    end
+  end
+
   it "walks nested and cyclic Forms and inherited resources" do
     inner = form({ ColorSpace: { InnerCS: [:Separation, :Gold, :DeviceRGB, {}] } })
     outer = form({ XObject: { Inner: inner.ref } })

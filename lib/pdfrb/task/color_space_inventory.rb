@@ -66,10 +66,9 @@ module Pdfrb
       end
 
       def fill_icc(entry, parts)
-        stream = @resources.dictionary(parts[1])
-        count = @document.resolve(stream[:N])
-        entry.icc_n = entry.components = count if count.is_a?(Integer)
-        alternate = stream[:Alternate]
+        count = icc_count(parts)
+        entry.icc_n = entry.components = count unless count.nil?
+        alternate = @resources.dictionary(parts[1])[:Alternate]
         entry.alternate = family_of(parts_of(alternate)) unless alternate.nil?
       end
 
@@ -96,24 +95,36 @@ module Pdfrb
       def base_components(parts)
         return unless family_of(parts) == :ICCBased
 
-        count = @document.resolve(@resources.dictionary(parts[1])[:N])
+        icc_count(parts)
+      end
+
+      def icc_count(parts)
+        count = direct(@resources.dictionary(parts[1])[:N])
         count if count.is_a?(Integer)
+      end
+
+      # Any PDF value may be indirect: resolve it and unwrap the scalar or
+      # array wrapper. Dictionaries go through PageResources#dictionary.
+      def direct(value)
+        value = @document.resolve(value)
+        return value.value if value.is_a?(Pdfrb::Model::Object) && !value.is_a?(Pdfrb::Model::Cos::Dictionary)
+
+        value
       end
 
       # A colour space is a name or an array whose first element is the family.
       def parts_of(value)
-        value = @document.resolve(value)
-        value = value.value if value.is_a?(Pdfrb::Model::PdfArray)
+        value = direct(value)
         value.is_a?(Array) ? value : [value]
       end
 
       def family_of(parts)
-        family = @document.resolve(parts.first)
+        family = direct(parts.first)
         family.is_a?(Symbol) ? family : nil
       end
 
       def colorant(value)
-        name = @document.resolve(value)
+        name = direct(value)
         name.to_s.dup.freeze if name.is_a?(Symbol) || name.is_a?(String)
       end
 
