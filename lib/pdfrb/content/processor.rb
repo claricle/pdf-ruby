@@ -20,6 +20,19 @@ module Pdfrb
         AIS: :alpha_is_shape, OPM: :overprint_mode
       }.freeze
 
+      # A +gs+ entry whose value has the wrong type for its key; skipped.
+      InvalidExtGState = Data.define(:key, :value, :page)
+
+      SHADING_CLASSES = {
+        1 => Pdfrb::Model::Type::ShadingType1, 2 => Pdfrb::Model::Type::ShadingType2,
+        3 => Pdfrb::Model::Type::ShadingType3, 4 => Pdfrb::Model::Type::ShadingType4,
+        5 => Pdfrb::Model::Type::ShadingType5, 6 => Pdfrb::Model::Type::ShadingType6,
+        7 => Pdfrb::Model::Type::ShadingType7
+      }.freeze
+
+      NUMERIC_SLOTS = %i[line_width line_cap line_join miter_limit flatness
+                         stroke_alpha fill_alpha overprint_mode].freeze
+
       attr_reader :graphics_state, :state_stack, :warnings, :resources
 
       def initialize(config: Pdfrb::Configuration.new)
@@ -155,7 +168,13 @@ module Pdfrb
         overrides = {}
         EXTGSTATE_SCALARS.each do |key, slot|
           value = entry_of(params, key)
-          overrides[slot] = value unless value.nil?
+          next if value.nil?
+
+          if NUMERIC_SLOTS.include?(slot) && !(value.is_a?(Numeric) && value.finite?)
+            @warnings << InvalidExtGState.new(key: key, value: value, page: @page)
+            next
+          end
+          overrides[slot] = value
         end
         blend = entry_of(params, :BM)
         blend = blend.to_a.first if blend.is_a?(Array) || blend.is_a?(Pdfrb::Model::PdfArray)
@@ -163,7 +182,11 @@ module Pdfrb
         mask = entry_of(params, :SMask)
         overrides[:soft_mask] = (mask == :None ? nil : mask) unless mask.nil?
         dash = entry_of(params, :D)
-        overrides[:dash_pattern] = [dash.to_a[0].to_a, dash.to_a[1].to_i] if dash_pair?(dash)
+        if dash_pair?(dash)
+          overrides[:dash_pattern] = [dash.to_a[0].to_a, dash.to_a[1].to_i]
+        elsif !dash.nil?
+          @warnings << InvalidExtGState.new(key: :D, value: dash, page: @page)
+        end
         # GraphicsState keeps one overprint flag: /OP, else /op.
         overprint = entry_of(params, :OP)
         overprint = entry_of(params, :op) if overprint.nil?
@@ -174,26 +197,31 @@ module Pdfrb
       def dash_pair?(dash)
         return false unless dash.is_a?(Array) || dash.is_a?(Pdfrb::Model::PdfArray)
 
-        dash.to_a.length == 2 && !dash.to_a[0].nil?
+        pair = dash.to_a
+        pair.length == 2 && (pair[0].is_a?(Array) || pair[0].is_a?(Pdfrb::Model::PdfArray)) &&
+          pair[1].is_a?(Numeric)
       end
 
       # Resource entries from a plain Hash come back unwrapped; give them the
       # dictionary class for their /ShadingType. Typed objects pass through.
       def typed_shading(entry)
-        return entry if entry.is_a?(Pdfrb::Model::Cos::Stream) || entry.is_a?(Pdfrb::Model::Type::Shading)
+        return entry if SHADING_CLASSES.values.any? { |klass| entry.is_a?(klass) }
 
         fields = entry.is_a?(Pdfrb::Model::Cos::Dictionary) ? entry.value : entry
         return entry unless fields.is_a?(Hash)
 
-        klass = case fields[:ShadingType]
-                when 1 then Pdfrb::Model::Type::ShadingType1
-                when 2 then Pdfrb::Model::Type::ShadingType2
-                when 3 then Pdfrb::Model::Type::ShadingType3
-                else Pdfrb::Model::Type::Shading
-                end
-        return klass.new(fields) if entry.equal?(fields)
+        klass = SHADING_CLASSES.fetch(fields[:ShadingType], Pdfrb::Model::Type::Shading)
+        return entry if entry.is_a?(Pdfrb::Model::Type::Shading) && klass == Pdfrb::Model::Type::Shading
 
-        klass.new(fields, oid: entry.oid, gen: entry.gen, document: entry.document)
+        build_shading(klass, entry, fields)
+      end
+
+      def build_shading(klass, entry, fields)
+        args = entry.equal?(fields) ? {} : { oid: entry.oid, gen: entry.gen, document: entry.document }
+        if klass < Pdfrb::Model::Cos::Stream
+          args[:stream] = entry.is_a?(Pdfrb::Model::Cos::Stream) ? entry.stream : "".b
+        end
+        klass.new(fields, **args)
       end
 
       def lookup_resource(category, name)

@@ -253,6 +253,38 @@ RSpec.describe Pdfrb::Content::Processor, "#apply_extgstate and #paint_shading" 
     expect(processor.drawn.length).to eq(1)
   end
 
+  it "skips wrongly typed ExtGState values with a warning instead of raising" do
+    res = Pdfrb::Model::Type::Resources.new({ ExtGState: { G: { CA: "x", LW: :a, ca: 0.5, D: :bad } } })
+    processor = recorder_class.new
+    expect { processor.process("/G gs", resources: res) }.not_to raise_error
+    expect(processor.graphics_state).to have_attributes(stroke_alpha: 1.0, line_width: 1.0, fill_alpha: 0.5)
+    expect(processor.warnings.map(&:key)).to contain_exactly(:CA, :LW, :D)
+    expect(processor.warnings).to all(be_a(described_class::InvalidExtGState))
+  end
+
+  it "gives sh typed stream shadings (types 4-7) in hash form" do
+    [4, 7].each do |type|
+      res = Pdfrb::Model::Type::Resources.new({ Shading: { S: { ShadingType: type } } })
+      shading = recorder_class.new.process("/S sh", resources: res).drawn.first.first
+      expect(shading).to be_a(Pdfrb::Model::Type.const_get("ShadingType#{type}"))
+    end
+  end
+
+  it "gives sh a typed ShadingType4 for a parsed stream shading" do
+    doc = Pdfrb::Document.new
+    sh = doc.add({ ShadingType: 4, ColorSpace: :DeviceRGB, BitsPerCoordinate: 8,
+                   BitsPerComponent: 8, BitsPerFlag: 8, Decode: [0, 1] * 5 },
+                 type: Pdfrb::Model::Cos::Stream)
+    sh.stream = "abc"
+    doc.pages.add[:Resources] = { Shading: { S: sh.ref } }
+    out = StringIO.new("".b)
+    doc.write(io: out)
+    page = Pdfrb::Document.new(io: StringIO.new(out.string)).pages.first
+    shading = recorder_class.new.process("/S sh", page: page).drawn.first.first
+    expect(shading).to be_a(Pdfrb::Model::Type::ShadingType4)
+    expect(shading.stream).to eq("abc")
+  end
+
   context "with indirect references in a parsed document's resources" do
     def parsed_page
       doc = Pdfrb::Document.new
