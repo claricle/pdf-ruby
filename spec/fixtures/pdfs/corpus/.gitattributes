@@ -1,0 +1,3 @@
+# Corpus PDFs carry byte-exact xref offsets; never translate line endings.
+*.bin binary
+manifest.json eol=lf
