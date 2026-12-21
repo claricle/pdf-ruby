@@ -169,6 +169,24 @@ RSpec.describe "pdfrb CLI" do
     expect(embedded).to match([/\A[A-Z]{6}\+CliFontTest\z/, "TrueType", "embedded", "truetype", "pages 1"])
   end
 
+  it "resources lists colour spaces and XObjects of a parsed document" do
+    path = File.join(tmpdir, "resources.pdf")
+    doc = Pdfrb::Document.new
+    photo = doc.add({ Type: :XObject, Subtype: :Image, Width: 4, Height: 2,
+                      ColorSpace: :DeviceRGB, BitsPerComponent: 8 },
+                    type: Pdfrb::Model::Cos::Stream)
+    photo.stream = "x" * 24
+    doc.pages.add[:Resources] = { ColorSpace: { CS0: :DeviceRGB }, XObject: { Im1: photo.ref } }
+    doc.write(path)
+
+    out, status = run_cli("resources", path)
+    rows = out.lines.map { |line| line.strip.split("\t") }
+
+    expect(status.success?).to be(true)
+    expect(rows).to include(["CS0", "DeviceRGB", "3 components", "pages 1"])
+    expect(rows).to include([/\Aobj \d+\z/, "Image", "4x2", "pages 1"])
+  end
+
   it "images lists nothing for a text-only doc" do
     path = File.join(tmpdir, "a.pdf")
     make_pdf(path: path)

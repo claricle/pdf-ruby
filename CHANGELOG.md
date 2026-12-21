@@ -9,6 +9,9 @@ All notable changes to the pdfrb gem will be documented in this file.
 * `Task::FontInventory` lists a parsed document's fonts as embedded or
   referenced, with `font_program` and page usage; documented in
   `docs/USAGE.md`.
+* `Task::ColorSpaceInventory` and `Task::XObjectInventory` list the colour
+  spaces and Image/Form XObjects reachable from page resources, and
+  `pdfrb resources INPUT` prints them; documented in `docs/USAGE.md`.
 
 ### Fixed
 

@@ -223,11 +223,34 @@ end
 `font_program` names its format (for example `:truetype`); it is `nil` for
 fonts that are only referenced. `page_indices` are zero-based.
 
+## Listing Colour Spaces and XObjects
+
+```ruby
+doc = Pdfrb.open("input.pdf")
+Pdfrb::Task::ColorSpaceInventory.call(doc).each do |cs|
+  puts "#{cs.name} #{cs.family} components=#{cs.components} pages=#{cs.page_indices.inspect}"
+end
+# CS0 DeviceRGB components=3 pages=[0]
+
+Pdfrb::Task::XObjectInventory.call(doc).each do |x|
+  puts "#{x.kind} #{x.width}x#{x.height} pages=#{x.page_indices.inspect}"
+end
+# Image 4x2 pages=[0]
+```
+
+Both walk page resources, including nested Forms, and list each distinct
+colour space or XObject once. ICC, Separation and DeviceN spaces also fill
+`icc_n`, `alternate` and `colorant_names`; Indexed and Pattern spaces report
+their `base`. Forms report `bbox` and their transparency `group`.
+`page_indices` are zero-based.
+
 ## CLI
 
 ```sh
 pdfrb info input.pdf
 pdfrb extract-text input.pdf
+pdfrb fonts input.pdf
+pdfrb resources input.pdf
 pdfrb merge a.pdf b.pdf -o merged.pdf
 pdfrb diff v1.pdf v2.pdf
 pdfrb encrypt input.pdf -o encrypted.pdf

@@ -160,6 +160,27 @@ RSpec.describe "docs/USAGE.md cookbook" do
     expect(lines).to eq(["Helvetica Type1 referenced pages=[0]"])
   end
 
+  it "listing colour spaces and XObjects" do
+    doc = Pdfrb::Document.new
+    photo = doc.add({ Type: :XObject, Subtype: :Image, Width: 4, Height: 2,
+                      ColorSpace: :DeviceRGB, BitsPerComponent: 8 },
+                    type: Pdfrb::Model::Cos::Stream)
+    photo.stream = "x" * 24
+    doc.pages.add[:Resources] = { ColorSpace: { CS0: :DeviceRGB }, XObject: { Im1: photo.ref } }
+    path = tmp("resources.pdf")
+    doc.write(path)
+
+    doc = Pdfrb.open(path)
+    spaces = Pdfrb::Task::ColorSpaceInventory.call(doc).map do |cs|
+      "#{cs.name} #{cs.family} components=#{cs.components} pages=#{cs.page_indices.inspect}"
+    end
+    xobjects = Pdfrb::Task::XObjectInventory.call(doc).map do |x|
+      "#{x.kind} #{x.width}x#{x.height} pages=#{x.page_indices.inspect}"
+    end
+    expect(spaces).to eq(["CS0 DeviceRGB components=3 pages=[0]"])
+    expect(xobjects).to eq(["Image 4x2 pages=[0]"])
+  end
+
   it "encryption" do
     doc = Pdfrb::Document.new
     doc.pages.add
