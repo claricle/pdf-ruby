@@ -81,6 +81,13 @@ module Pdfrb
       Fonts.call(input)
     end
 
+    autoload :Resources, "pdfrb/cli/resources"
+
+    desc "resources INPUT", "List colour spaces and Image/Form XObjects used by the pages"
+    def resources(input)
+      Resources.call(input)
+    end
+
     desc "optimize INPUT OUTPUT", "Optimize: dedup objects, pack into ObjStm, rewrite xref stream"
     def optimize(input, output)
       doc = open_doc(input)
