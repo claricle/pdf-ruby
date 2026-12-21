@@ -9,10 +9,10 @@ paths.
 ## Motivation
 
 The IDML→PDF rendering pipeline (the `idml` gem) needs to clip placed
-images to their parent Rectangle's bounds. Currently, pdfrb 0.3.0 has
+images to their parent Rectangle's bounds. Currently, eikogram-pdf 0.3.0 has
 no clip operator on Canvas. The `idml` gem implements a workaround via
 `PdfrbExt::Clip` (custom `Operator::Base` subclass), but this belongs
-in pdfrb itself.
+in eikogram-pdf itself.
 
 Other use cases:
 - Clipping text frames to their bounds
@@ -44,7 +44,7 @@ end
 ## Operator classes to add
 
 ```ruby
-module Pdfrb::Content::Operator
+module Eikogram::Pdf::Content::Operator
   # PDF `W` — modify clipping path (nonzero winding)
   class ClipNonZero < NoArg
     def self.name; "W"; end

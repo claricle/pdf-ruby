@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes to the pdfrb gem will be documented in this file.
+All notable changes to the eikogram-pdf gem will be documented in this file.
 
 ## [Unreleased]
 
@@ -11,7 +11,7 @@ All notable changes to the pdfrb gem will be documented in this file.
   `docs/USAGE.md`.
 * `Task::ColorSpaceInventory` and `Task::XObjectInventory` list the colour
   spaces and Image/Form XObjects reachable from page resources, and
-  `pdfrb resources INPUT` prints them; documented in `docs/USAGE.md`.
+  `eikogram-pdf resources INPUT` prints them; documented in `docs/USAGE.md`.
 
 ### Fixed
 
@@ -81,7 +81,7 @@ All notable changes to the pdfrb gem will be documented in this file.
   them alongside the /Encrypt dictionary.
 
 **Compatibility:** 128-bit files written by 0.8.7 will not decrypt
-under 0.8.8 (they were non-interoperable outside pdfrb); re-encrypt.
+under 0.8.8 (they were non-interoperable outside eikogram-pdf); re-encrypt.
 
 ## [0.8.7] — 2026-08-30
 
@@ -122,7 +122,7 @@ under 0.8.8 (they were non-interoperable outside pdfrb); re-encrypt.
 
 ### Added
 
-* `Pdfrb::PdfVersion.compare` / `.at_least?` (extracted from
+* `Eikogram::Pdf::PdfVersion.compare` / `.at_least?` (extracted from
   byte-identical private copies in Writer and Conformance::PdfX).
 * `Document#each_indirect_of(klass)` — type-filtered object
   iteration, Enumerator when blockless; 15 mechanical call sites
@@ -134,7 +134,7 @@ under 0.8.8 (they were non-interoperable outside pdfrb); re-encrypt.
 
 * Document/Font seams deepened: `Document#resolve` (dereference),
   `Model::Object#ref`, `Pages#attach_resource`,
-  `Document::Fonts::Subsetting`, shared `Pdfrb::Font::Sfnt` module
+  `Document::Fonts::Subsetting`, shared `Eikogram::Pdf::Font::Sfnt` module
   (sfnt directory parsing/rebuild with real checksums) used by both
   the TrueType and CFF subsetters.
 
@@ -157,7 +157,7 @@ under 0.8.8 (they were non-interoperable outside pdfrb); re-encrypt.
 ### Added
 
 * PDF/A generation section in the executable USAGE cookbook
-  (`spec/pdfrb/usage_doc_spec.rb` runs every snippet).
+  (`spec/eikogram/pdf/usage_doc_spec.rb` runs every snippet).
 
 ## [0.8.2] — 2026-08-28
 
@@ -177,7 +177,7 @@ under 0.8.8 (they were non-interoperable outside pdfrb); re-encrypt.
 
 ### Added
 
-* **veraPDF cross-check** — `Pdfrb::Task::VeraPdfCrossCheck` runs the
+* **veraPDF cross-check** — `Eikogram::Pdf::Task::VeraPdfCrossCheck` runs the
   veraPDF binary and parses the XML report (flavour map, per-failure
   clause/message/context); `rake verapdf` checks PDF/A compliance
   locally (`brew install verapdf`), and a macOS CI job runs it on
@@ -214,11 +214,11 @@ veraPDF with a <1MB subset and the text round-trips.
 
 ### Added — Parity batches 4-9
 
-* **TODO 103 Hyphenation** — Knuth-Liang `Pdfrb::Layout::Hyphenation`
-  with curated English patterns in `data/pdfrb/layout/hyphenation_en.txt`.
-* **TODO 116 PDF/X-6** — `Pdfrb::Conformance::PdfX#X6` ISO 15930-11
+* **TODO 103 Hyphenation** — Knuth-Liang `Eikogram::Pdf::Layout::Hyphenation`
+  with curated English patterns in `data/eikogram/pdf/layout/hyphenation_en.txt`.
+* **TODO 116 PDF/X-6** — `Eikogram::Pdf::Conformance::PdfX#X6` ISO 15930-11
   profile.
-* **TODO 117 PDF/VT** — `Pdfrb::Conformance::PdfVT` (VT-1, VT-2)
+* **TODO 117 PDF/VT** — `Eikogram::Pdf::Conformance::PdfVT` (VT-1, VT-2)
   ISO 16612-2 profiles.
 * **TODO 118 Multi-revision traversal** — `Document#each_revision`
   walks the `/Prev` chain yielding `(revision_index, xref, trailer)`.
@@ -226,18 +226,18 @@ veraPDF with a <1MB subset and the text round-trips.
   rowspan:)`, hash-form cells, span-aware layout.
 * **TODO 120 Multi-page table** — `MultiPageTableBox` splits a table
   across pages with header-row repeat.
-* **TODO 122 Bidi** — `Pdfrb::Layout::Bidi` paragraph-level UAX #9
+* **TODO 122 Bidi** — `Eikogram::Pdf::Layout::Bidi` paragraph-level UAX #9
   reordering; `TextLayouter` reorders Hebrew/Arabic for visual order.
 * **TODO 128 Linearization-aware reader** —
   `Source::LinearizationReader.detect(io)` parses the first indirect
   object's dict for `/Linearized`.
-* **TODO 129 Type3 font loader** — `Pdfrb::FontLoader::Type3` with
+* **TODO 129 Type3 font loader** — `Eikogram::Pdf::FontLoader::Type3` with
   glyph procedures + encoding.
 * **TODO 131 Inline images (write)** — `Canvas#inline_image(dict:,
   data:)` plus `Operator::{BeginInlineImage, EndInlineImage}`.
 * **TODO 133 Custom canvas primitives** — `polyline`, `polygon`,
   `arc`, `circle`, `ellipse`, `rounded_rectangle`, `dash=`.
-* **TODO 135 PDF thumbnail generation** — `Pdfrb::Task::Thumbnail`
+* **TODO 135 PDF thumbnail generation** — `Eikogram::Pdf::Task::Thumbnail`
   builds `/Thumb` image XObjects on every page.
 * **TODO 136 PDF/A preflight deep** — `PREFLIGHT_DEEP` rule set on
   PdfA (JavaScript, PostScript XObjects, encryption, embedded-file
@@ -245,24 +245,24 @@ veraPDF with a <1MB subset and the text round-trips.
 * **TODO 137 PDF/UA tagging deep** — list/LI/LBody, Table/TR,
   TH/Scope structural checks.
 * **TODO 138 Tagged PDF validation** —
-  `Pdfrb::Conformance::TaggedPdf` baseline structural rule set.
+  `Eikogram::Pdf::Conformance::TaggedPdf` baseline structural rule set.
 * **TODO 140 PDF 2.0 AF validation** —
-  `Pdfrb::Conformance::Pdf2AF` App Note 002 validator.
+  `Eikogram::Pdf::Conformance::Pdf2AF` App Note 002 validator.
 * **TODO 104 Default ICC profile** — `Color::DefaultProfile` emits a
   usable sRGB v4 ICC profile with desc/wtpt/rXYZ/gXYZ/bXYZ/rTRC/
   gTRC/bTRC tags and a real MD5 Profile ID.
 * **TODO 139 ICC profile validation** —
-  `Pdfrb::Color::ICCValidator` checks signature, version, device
+  `Eikogram::Pdf::Color::ICCValidator` checks signature, version, device
   class, color space per ICC.1:2022 §7.
 * **TODO 108 Image downsampling** —
-  `Pdfrb::Image::Downsampler` + `Task::Optimize#downsample_images!`
+  `Eikogram::Pdf::Image::Downsampler` + `Task::Optimize#downsample_images!`
   for FlateDecode 8-bpc non-palette images.
 * **TODO 130 Color-key masking** — `ImageLoader::PNG` parses tRNS and
   emits `/Mask` color-key array.
 * **TODO 131 Inline images (read)** — `Content::Parser` recognises
   the BI/ID/EI sequence and yields an `InlineImage` invocation.
 * **TODO 132 Page-piece dict** —
-  `Pdfrb::Model::Type::PagePieceInfo` per s14.5.
+  `Eikogram::Pdf::Model::Type::PagePieceInfo` per s14.5.
 * **TODO 134 Tagged PDF alt-text API** — `Document::Structure`
   facade for `/Alt`, `/ActualText`, `/Lang`.
 * **Layout** — cluster-aware default `TextShaper`, real AFM-based
@@ -272,16 +272,16 @@ veraPDF with a <1MB subset and the text round-trips.
   AES-256 R6 handler (file key + `/U`/`/O`/`/UE`/`/OE`/`/Perms`),
   `V5Writer` PKCS#5 algorithms, `PublicKeySecurityHandler` with
   real CMS EnvelopedData construction via `OpenSSL::PKCS7`.
-* **Signatures** — `Pdfrb::Conformance::Pades` (B-B, B-T, B-LT,
-  B-LTA profiles), `Pdfrb::Conformance::Ltv` long-term validation,
-  `Pdfrb::Conformance::PdfA4Deep`, `PdfUA2Deep`,
+* **Signatures** — `Eikogram::Pdf::Conformance::Pades` (B-B, B-T, B-LT,
+  B-LTA profiles), `Eikogram::Pdf::Conformance::Ltv` long-term validation,
+  `Eikogram::Pdf::Conformance::PdfA4Deep`, `PdfUA2Deep`,
   `DigitalSignature::TimestampClient` (RFC 3161 TSA over HTTPS).
 * **Images** — `ImageLoader::TIFF` decodes uncompressed RGB/gray;
   `ImageLoader::GIF` does full GIF-spec LZW decode with palette.
-* **Source** — extended `Pdfrb::Source::Recovery` with
+* **Source** — extended `Eikogram::Pdf::Source::Recovery` with
   trailer-reference recovery, hybrid-xref detection,
   object-stream rebuild.
-* **Tasks** — `Pdfrb::Task::RegenerateAppearances` walks widget
+* **Tasks** — `Eikogram::Pdf::Task::RegenerateAppearances` walks widget
   annotations and rebuilds `/AP /N` via `Appearance::Generator`.
 
 ### Fixed
@@ -307,7 +307,7 @@ veraPDF with a <1MB subset and the text round-trips.
 
 ### Added
 
-* `Pdfrb::Font::CFF` (TN5176): INDEX parse/serialize, DICT operand
+* `Eikogram::Pdf::Font::CFF` (TN5176): INDEX parse/serialize, DICT operand
   parsing, File parser (charset formats 0/1/2, CharStrings, Private
   DICT + Local Subrs), and a safe subsetter. `subset_otf` rebuilds
   the OTF table directory around the subsetted 'CFF ' table;
@@ -336,7 +336,7 @@ veraPDF with a <1MB subset and the text round-trips.
 
 ### Added
 
-* Top-level `Pdfrb.open(path)` / `Pdfrb.parse(bytes_or_io)` module
+* Top-level `Eikogram::Pdf.open(path)` / `Eikogram::Pdf.parse(bytes_or_io)` module
   functions.
 * `Document#encrypt!` / `#decrypt!` delegates;
   `ExtractText.call_single_page(page)`.
@@ -730,22 +730,22 @@ veraPDF with a <1MB subset and the text round-trips.
 
 ### Added — Image subsystem
 
-* `Pdfrb::Image::Audit` — read-only metadata extractor (ImageInfo
+* `Eikogram::Pdf::Image::Audit` — read-only metadata extractor (ImageInfo
   struct per image XObject) with `each_image`, `all`, `oversized`
   helpers.
-* `Pdfrb::Image::Downsampler` — pure-Ruby nearest-neighbour for
+* `Eikogram::Pdf::Image::Downsampler` — pure-Ruby nearest-neighbour for
   FlateDecode-encoded 8-bpc non-palette images. PNG predictor
   round-trip on both decode and encode. JPEG/JP2K skipped (no
   native deps).
-* `Pdfrb::Task::Optimize#downsample_images!(factor:)` — applies the
+* `Eikogram::Pdf::Task::Optimize#downsample_images!(factor:)` — applies the
   downsampler across every image XObject in the document.
 
 ### Added — Layout bidi
 
-* `Pdfrb::Layout::Bidi` — paragraph-level UAX #9 bidi reordering
+* `Eikogram::Pdf::Layout::Bidi` — paragraph-level UAX #9 bidi reordering
   (P2-P3 paragraph level, BD1 type classification, I1/I2 implicit
   levels, L2 reverse by level, L4 paired-bracket mirroring).
-* `Pdfrb::Layout::TextLayouter#layout` calls `Bidi.reorder` before
+* `Eikogram::Pdf::Layout::TextLayouter#layout` calls `Bidi.reorder` before
   line breaking, so Hebrew and Arabic render in visual order.
 
 ### Fixed
@@ -759,12 +759,12 @@ veraPDF with a <1MB subset and the text round-trips.
 
 ### Changed
 
-* `Pdfrb::Task::Optimize.dedup_streams!` now actually rewrites
+* `Eikogram::Pdf::Task::Optimize.dedup_streams!` now actually rewrites
   references to duplicate streams (was a stub).
-* `Pdfrb::Writer#write_xref_stream` emits a free entry for every
+* `Eikogram::Pdf::Writer#write_xref_stream` emits a free entry for every
   gap in the oid space, so dedup'd oids don't misalign the reader's
   per-oid index.
-* `Pdfrb::Document::Form#flatten!` stamps each field's `/AP /N`
+* `Eikogram::Pdf::Document::Form#flatten!` stamps each field's `/AP /N`
   appearance stream into the page content via the `/Do` operator
   (was a stubbed no-op).
 
@@ -772,17 +772,17 @@ veraPDF with a <1MB subset and the text round-trips.
 
 ### Added — Semantic PDF diff
 
-* **Pdfrb::Compare** — semantic PDF comparison engine. Compares two
+* **Eikogram::Pdf::Compare** — semantic PDF comparison engine. Compares two
   PDFs at the structural level: page count, per-page text similarity
   (Levenshtein), font inventory diffs, image count delta, outline
   (bookmark) diffs, metadata (/Info) diffs, and structural (Catalog +
   Trailer key) diffs.
-* **Pdfrb::Compare::Report** — immutable report with `equivalent?`,
+* **Eikogram::Pdf::Compare::Report** — immutable report with `equivalent?`,
   `similarity` (0..1), `summary` string, and `to_h` serialisation.
-* **CLI: `pdfrb diff LEFT RIGHT`** — compare two PDFs from the
+* **CLI: `eikogram-pdf diff LEFT RIGHT`** — compare two PDFs from the
   command line. Exits 0 if equivalent, 1 if different.
-* **Programmatic API**: `Pdfrb::Compare.compare(left, right)` and
-  `Pdfrb::Compare.equivalent?(left, right)`. Accepts bytes, IO, or
+* **Programmatic API**: `Eikogram::Pdf::Compare.compare(left, right)` and
+  `Eikogram::Pdf::Compare.equivalent?(left, right)`. Accepts bytes, IO, or
   Document objects.
 
 ### Metrics
@@ -843,7 +843,7 @@ veraPDF with a <1MB subset and the text round-trips.
 
 * **Task::Optimize** — real implementation (was a no-op stub). Enables
   FlateDecode compression, XRef stream writing, and ObjStm packing in
-  one call: `Pdfrb::Task::Optimize.call(doc, io: out)`.
+  one call: `Eikogram::Pdf::Task::Optimize.call(doc, io: out)`.
 
 * **Document::Outline** (bookmarks/outline write-side) — creates
   `/Outlines` tree on Catalog with flat and nested entries. Each entry
@@ -873,10 +873,10 @@ config["writer.object_stream_threshold"]  # int, default 200
 
 ### Housekeeping
 
-* **Layout/Composer extracted to sibling `arroolio` gem.** Pdfrb is now
+* **Layout/Composer extracted to sibling `arroolio` gem.** Eikogram::Pdf is now
   pure PDF: bytes ↔ model. No page templates, no flows, no Knuth-Plass,
-  no tables, no SVG. Removed `lib/pdfrb/layout/`, `lib/pdfrb/composer.rb`,
-  `lib/pdfrb/layout.rb`, `spec/pdfrb/layout/`, `TODO.layout/`.
+  no tables, no SVG. Removed `lib/eikogram/pdf/layout/`, `lib/eikogram/pdf/composer.rb`,
+  `lib/eikogram/pdf/layout.rb`, `spec/eikogram/pdf/layout/`, `TODO.layout/`.
 * **Removed `rexml` runtime dependency** (was only needed for the FO
   parser, which moved to Arroolio).
 * **Fixed all 12 rubocop offenses.** 0 offenses remaining. Disabled
@@ -900,7 +900,7 @@ config["writer.object_stream_threshold"]  # int, default 200
 * 503 examples, 0 failures, 3 pending (conformance specs awaiting
   fixture corpus).
 * 0 rubocop offenses.
-* `gem build pdfrb.gemspec` produces `pdfrb-0.1.1.gem`.
+* `gem build eikogram-pdf.gemspec` produces `eikogram-pdf-0.1.1.gem`.
 * End-to-end round-trip: build PDF → write → read → extract text →
   matches.
 
@@ -936,127 +936,127 @@ domain model, and serializer.
 
 **Full layout engine + XSL-FO pipeline (TODO.layout 01–17).**
 
-* `Pdfrb::Layout::FontMetrics` (AfmMetrics + TrueTypeMetrics) +
+* `Eikogram::Pdf::Layout::FontMetrics` (AfmMetrics + TrueTypeMetrics) +
   `GlyphMeasurer` — real glyph widths for the 14 standard Type1 fonts
   (via Adobe AFM, now vendored) and any TTF/OTF (via head/hhea/hmtx/
   cmap/OS-2 table parsers). Replaces the 0.5×font_size estimate; matches
   Adobe metrics to 0.01pt.
-* `Pdfrb::Layout::TextLayout` — Greedy and Knuth-Plass line breaking
+* `Eikogram::Pdf::Layout::TextLayout` — Greedy and Knuth-Plass line breaking
   with real glyph metrics, alignment (left/right/center/justify),
   hyphenation hooks, and break-opportunity finder that handles
   multi-run paragraphs (bold spans, hyperlinks).
-* `Pdfrb::Layout::PageFlow` + `Flowable` + `Frame` — flowing-text
+* `Eikogram::Pdf::Layout::PageFlow` + `Flowable` + `Frame` — flowing-text
   engine with split-on-page-break for paragraphs/tables, keep-together,
   page-break-before/after, and a two-pass static-content render for
   `fo:page-number` and `fo:page-number-citation`.
-* `Pdfrb::Layout::Table` + `TableLayout::Fixed` + `TableLayout::Auto`
+* `Eikogram::Pdf::Layout::Table` + `TableLayout::Fixed` + `TableLayout::Auto`
   + `TableFlowable` + `TableRenderer` — fixed-width and CSS 2.1
   auto-width column layout, row/col spans, header row repeat across
   page breaks.
-* `Pdfrb::Layout::PageTemplate` + `Region` + `PageSequenceMaster` +
+* `Eikogram::Pdf::Layout::PageTemplate` + `Region` + `PageSequenceMaster` +
   `StaticContent` — page geometry with 5 regions (body/before/after/
   start/end) and odd/even/first/last/blank page-template selection.
-* `Pdfrb::Layout::Leader` + `FieldRun`s (PageNumberField,
+* `Eikogram::Pdf::Layout::Leader` + `FieldRun`s (PageNumberField,
   PageNumberCitationField, PageCountField) — TOC leaders and
   page-number fields, resolved via the two-pass layout.
-* `Pdfrb::Layout::SVG::*` — SVG → PDF renderer supporting path data,
+* `Eikogram::Pdf::Layout::SVG::*` — SVG → PDF renderer supporting path data,
   rect/circle/ellipse/line/polyline/polygon, text, image (with
   data: URI), nested groups with transforms, and presentational
   styling. New SVG element = one Element subclass.
-* `Pdfrb::Layout::FO::*` — XSL-FO parser (REXML-based) + PropertyResolver
+* `Eikogram::Pdf::Layout::FO::*` — XSL-FO parser (REXML-based) + PropertyResolver
   (inheritance + shorthand expansion) + MasterBuilder + FlowBuilder +
-  Compiler. End-to-end: `Pdfrb.render_fo(xml, io:)` produces a PDF.
-* `Pdfrb.parse_fo(xml)` and `Pdfrb.render_fo(xml, path_or_io:)` top-level
+  Compiler. End-to-end: `Eikogram::Pdf.render_fo(xml, io:)` produces a PDF.
+* `Eikogram::Pdf.parse_fo(xml)` and `Eikogram::Pdf.render_fo(xml, path_or_io:)` top-level
   entry points.
 
 ### Fixed — 2026-08-01 (layout engine session)
 
-* `Pdfrb::Font::AFMParser` — handle `StartCharMetrics 315` (with count),
+* `Eikogram::Pdf::Font::AFMParser` — handle `StartCharMetrics 315` (with count),
   not just bare `StartCharMetrics`.
-* `Pdfrb::Font::GlyphList` — accept both canonical hex format and
+* `Eikogram::Pdf::Font::GlyphList` — accept both canonical hex format and
   literal-Unicode repackagings of glyphlist.txt.
-* `Pdfrb::Filter::FlateDecode` — `out << unfiltered.pack("C*")` so PNG
+* `Eikogram::Pdf::Filter::FlateDecode` — `out << unfiltered.pack("C*")` so PNG
   predictor output is concatenated correctly (was appending Array to
   String).
-* `Pdfrb::Model::Cos::Stream#decoded_stream` — use type-checked
+* `Eikogram::Pdf::Model::Cos::Stream#decoded_stream` — use type-checked
   `as_filter_list` / `as_parms_list` helpers instead of `Array(...)`,
   which silently converts a Hash `DecodeParms` to `[[:k, :v], ...]`
   and bypasses the predictor.
-* `Pdfrb::Source::ObjectReader#load_from_objstm` — unpack the
+* `Eikogram::Pdf::Source::ObjectReader#load_from_objstm` — unpack the
   `[oid, value]` pair from ObjectStreamReader and re-wrap via
   `document.wrap` so type-dispatch (Catalog, Pages, etc.) works for
   compressed objects.
-* `Pdfrb::Document::Pages#count` — dereference Reference-typed `/Count`
+* `Eikogram::Pdf::Document::Pages#count` — dereference Reference-typed `/Count`
   before treating as Integer; fall back to walking the Kids tree.
-* `Pdfrb::Document::Pages#walk` — robust against Reference-typed
+* `Eikogram::Pdf::Document::Pages#walk` — robust against Reference-typed
   `/Kids` arrays (common in FOP output).
 
 ### Added — 2026-07-30 (session 2)
 
 **Phase 2 — COS layer (TODOs 08–14).**
 
-* `Pdfrb::Model::Object` — base wrapper with `value`, `oid`, `gen`,
+* `Eikogram::Pdf::Model::Object` — base wrapper with `value`, `oid`, `gen`,
   `document`; `indirect?`, `must_be_indirect?`, `deref`, `pdf_type`.
-* `Pdfrb::Model::Reference` — frozen value object by `(oid, gen)`,
+* `Eikogram::Pdf::Model::Reference` — frozen value object by `(oid, gen)`,
   hashable, comparable, serialises as `"5 0 R"`.
-* `Pdfrb::Model::PdfArray < Object` — Enumerable wrapper around an
+* `Eikogram::Pdf::Model::PdfArray < Object` — Enumerable wrapper around an
   Array of PDF values, with full mutation API and oid/gen/document
   support for indirect arrays.
-* `Pdfrb::Model::Rectangle` — immutable `[llx lly urx ury]` value
+* `Eikogram::Pdf::Model::Rectangle` — immutable `[llx lly urx ury]` value
   with `width`, `height`, `left`/`right`/`top`/`bottom`.
-* `Pdfrb::Model::Matrix` — immutable `[a b c d e f]` affine with the
+* `Eikogram::Pdf::Model::Matrix` — immutable `[a b c d e f]` affine with the
   PDF-correct column-vector composition (`M1 * M2` applies M2 then
   M1) and translate/scale/rotate/skew factories.
-* `Pdfrb::Model::Date` — PDF date `D:YYYYMMDDHHmmSSOHH'mm'` <-> `Time`.
-* `Pdfrb::Model::Cos::NameEncoding` — Symbol <-> `/...` wire format
+* `Eikogram::Pdf::Model::Date` — PDF date `D:YYYYMMDDHHmmSSOHH'mm'` <-> `Time`.
+* `Eikogram::Pdf::Model::Cos::NameEncoding` — Symbol <-> `/...` wire format
   with `#xx` escape encode/decode.
-* `Pdfrb::Model::Cos::StringEncoding` — text/binary string helpers:
+* `Eikogram::Pdf::Model::Cos::StringEncoding` — text/binary string helpers:
   UTF-16BE BOM detection, full PDFDocEncoding table (Appendix D.2),
   PDFDocEncoding <-> UTF-8 conversion.
-* `Pdfrb::Model::Cos::Fields::Field` — typed field metadata with
+* `Eikogram::Pdf::Model::Cos::Fields::Field` — typed field metadata with
   `resolved_types`, `valid_value?`, Arlington slot.
-* `Pdfrb::Model::Cos::Fields` converters: Dictionary, Array, String,
+* `Eikogram::Pdf::Model::Cos::Fields` converters: Dictionary, Array, String,
   PDFByteString, Date, Rectangle, Integer — selected by `usable_for?`
   and applied in order via `Fields.apply`.
-* `Pdfrb::Model::Cos::Dictionary` — base class with `define_field`,
+* `Eikogram::Pdf::Model::Cos::Dictionary` — base class with `define_field`,
   `field`, `each_field`, type registry (`register_type`/`lookup_type`),
   `[]`/`[]=` with full pipeline (default -> dereference -> unbox ->
   convert), `each`/`each_raw`, `validate`.
-* `Pdfrb::Model::Cos::Stream < Dictionary` — raw-bytes holder with
-  `decoded_stream` / `encoded_stream=` that drives `Pdfrb::Filter`.
-* `Pdfrb::Document` — top-level facade with `wrap`, `add`,
+* `Eikogram::Pdf::Model::Cos::Stream < Dictionary` — raw-bytes holder with
+  `decoded_stream` / `encoded_stream=` that drives `Eikogram::Pdf::Filter`.
+* `Eikogram::Pdf::Document` — top-level facade with `wrap`, `add`,
   `object`/`dereference`, `register_listener`/`dispatch_message`.
 
 **Phase 5 partial — Filters (TODOs 34–36).**
 
-* `Pdfrb::Filter` module + registry; `Filter.apply(bytes, filters:,
+* `Eikogram::Pdf::Filter` module + registry; `Filter.apply(bytes, filters:,
   parms:, direction:, document:)` chains decoders/encoders.
-* `Pdfrb::Filter::Base` — included interface; subclasses call
+* `Eikogram::Pdf::Filter::Base` — included interface; subclasses call
   `register_as "Name"`.
-* `Pdfrb::Filter::FlateDecode` — zlib + PNG predictor unfiltering
+* `Eikogram::Pdf::Filter::FlateDecode` — zlib + PNG predictor unfiltering
   (None/Sub/Up/Average/Paeth).
-* `Pdfrb::Filter::ASCIIHexDecode` — hex <-> bytes with EOD marker `>`.
+* `Eikogram::Pdf::Filter::ASCIIHexDecode` — hex <-> bytes with EOD marker `>`.
 
 **Phase 6 — Arlington layer (TODOs 45–53).**
 
-* Vendored `data/pdfrb/arlington/latest/*.tsv` — 613 TSV files from
+* Vendored `data/eikogram/pdf/arlington/latest/*.tsv` — 613 TSV files from
   `~/src/pdfa/arlington-pdf-model/tsv/latest/`. Single source of
   truth for PDF object model.
-* `Pdfrb::Arlington::Loader` — lazy TSV reader with `(name, version)`
+* `Eikogram::Pdf::Arlington::Loader` — lazy TSV reader with `(name, version)`
   memoisation. `object_definition("Catalog")` returns a parsed
   `ObjectDefinition`.
-* `Pdfrb::Arlington::ObjectDefinition` / `FieldDefinition` — typed
+* `Eikogram::Pdf::Arlington::ObjectDefinition` / `FieldDefinition` — typed
   records for one TSV / one row. FieldDefinition exposes bare types,
   required/predicate-split required, links, possible-value lists.
-* `Pdfrb::Arlington::Type` — the 17 type symbols + validity check.
-* `Pdfrb::Arlington::PdfVersion` — Comparable value object with full
+* `Eikogram::Pdf::Arlington::Type` — the 17 type symbols + validity check.
+* `Eikogram::Pdf::Arlington::PdfVersion` — Comparable value object with full
   `.from_tsv_cell` parsing (plain, `fn:Extension(name, ver)`, `fn:Eval`).
-* `Pdfrb::Arlington::Predicate::Lexer/Parser/AST/Evaluator/Context`
+* `Eikogram::Pdf::Arlington::Predicate::Lexer/Parser/AST/Evaluator/Context`
   — full `fn:` mini-DSL: tokeniser, recursive-descent parser
   (logical ops require parens per spec), evaluator with `@key`,
   `parent::`, `trailer::` path resolution, and BinOp/UnaryOp/LogicalOp
   evaluation.
-* `Pdfrb::Arlington::Predicate::Functions` registry + 6 built-in
+* `Eikogram::Pdf::Arlington::Predicate::Functions` registry + 6 built-in
   groups (OCP: one file per category):
   - `version.rb` — SinceVersion, BeforeVersion, Deprecated,
     IsPDFVersion, Extension.
@@ -1076,7 +1076,7 @@ domain model, and serializer.
 
 * `claricle/pdf-core-examples` forked from
   `pdf-association/pdf-core-examples` (private). The `ci` team is on
-  both `claricle/pdfrb` and `claricle/pdf-core-examples`, so
+  both `eikogram/eikogram-pdf-ruby` and `claricle/pdf-core-examples`, so
   `claricle-ci` (already on `ci`) can pull examples in CI using
   `CLARICLE_CI_PAT_TOKEN`.
 * TODO 148 updated: corpus is fetched (not committed) via
@@ -1089,7 +1089,7 @@ domain model, and serializer.
 
 * 163 specs, 0 failures, 0 rubocop offenses.
 * 39 source files under `lib/`, 12 spec files under `spec/`.
-* 613 vendored TSVs under `data/pdfrb/arlington/latest/`.
+* 613 vendored TSVs under `data/eikogram/pdf/arlington/latest/`.
 * 158 TODO files in `TODO.general-rels/` (added 158 for CI).
 
 ### Code quality
@@ -1106,28 +1106,28 @@ domain model, and serializer.
 
 **0.1.0 — initial scaffold.**
 
-The pdfrb gem is created as a pure-Ruby PDF library modelled on the
+The eikogram-pdf gem is created as a pure-Ruby PDF library modelled on the
 sibling `postscript` gem and HexaPDF, with the PDF object model driven
 directly by the vendored Arlington PDF Model TSVs.
 
 * Project skeleton: gemspec, Gemfile, Rakefile (default = spec +
   rubocop), `.rspec`, `.rubocop.yml` (Cimas base + rspec/performance/
   rake plugins), `.gitignore`, `.gitattributes` (TSV EOL=LF).
-* `Pdfrb::PdfConstants` — PDF lexical constants (header magic, EOL,
+* `Eikogram::Pdf::PdfConstants` — PDF lexical constants (header magic, EOL,
   whitespace, delimiters, version enumeration, keywords) per
   ISO 32000-2:2020 s7.2.
-* `Pdfrb::Error` hierarchy — typed errors for every failure mode:
+* `Eikogram::Pdf::Error` hierarchy — typed errors for every failure mode:
   `ParseError` (with `source_position`), `LexError`, `SyntaxError`,
   `MalformedPdfError` (with `recovered?`), `SerializeError`,
   `FilterError` (with `filter_name`), `EncryptionError`,
   `UnsupportedVersionError`, `ObjectReferenceError` (with oid/gen),
   `ValidationError` (with field/predicate names).
-* `Pdfrb::Configuration` — per-Document frozen settings hash with
+* `Eikogram::Pdf::Configuration` — per-Document frozen settings hash with
   deep-merge. Defaults for malformed-PDF recovery, auto-decrypt,
   invalid-string handling.
-* `Pdfrb::DataDir` — resolves paths under the gem's bundled
-  `data/pdfrb/` (Arlington TSVs, AFM, ICC, etc.).
-* Top-level `lib/pdfrb.rb` autoload tree for all planned namespaces
+* `Eikogram::Pdf::DataDir` — resolves paths under the gem's bundled
+  `data/eikogram/pdf/` (Arlington TSVs, AFM, ICC, etc.).
+* Top-level `lib/eikogram/pdf.rb` autoload tree for all planned namespaces
   (Source, Model, Arlington, Filter, Content, Encryption,
   DigitalSignature, Font, FontLoader, ImageLoader, Layout, Task,
   Serializer, Writer, Importer, Revision(s), XrefSection, Document,

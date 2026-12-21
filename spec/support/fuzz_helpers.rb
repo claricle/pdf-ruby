@@ -13,14 +13,14 @@ module FuzzHelpers
   module_function
 
   def seed
-    Integer(ENV.fetch("PDFRB_FUZZ_SEED", DEFAULT_SEED.to_s), 10)
+    Integer(ENV.fetch("EIKOGRAM_PDF_FUZZ_SEED", DEFAULT_SEED.to_s), 10)
   end
 
   def pdf_bytes(page_count)
-    document = Pdfrb::Document.new
+    document = Eikogram::Pdf::Document.new
     page_count.times { document.pages.add }
     document.add({ Values: [nil, true, false, 42, 1.25, :Name, "text", { Nested: [] }] })
-    stream = document.add({}, type: Pdfrb::Model::Cos::Stream)
+    stream = document.add({}, type: Eikogram::Pdf::Model::Cos::Stream)
     stream.stream = "q\n0 0 10 10 re\nf\nQ\n".b
     output = StringIO.new("".b)
     document.write(io: output)
@@ -50,11 +50,11 @@ module FuzzHelpers
   end
 
   def read_objects(bytes)
-    document = Pdfrb.parse(bytes)
+    document = Eikogram::Pdf.parse(bytes)
     # Parsing alone leaves the indirect object bodies unread.
     document.each_indirect_object { |_object| nil }
     document
-  rescue Pdfrb::Error => e
+  rescue Eikogram::Pdf::Error => e
     e
   end
 

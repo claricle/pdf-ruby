@@ -3,13 +3,13 @@
 ## Summary
 
 Allow `Fonts#add` to accept pre-parsed font metrics (glyph widths,
-ascent/descent, encoding) from the caller, instead of requiring pdfrb
+ascent/descent, encoding) from the caller, instead of requiring eikogram-pdf
 to parse TTF/OTF binary tables internally. This lets consumers use
-well-tested font parsers (like Fontisan) and pass the results to pdfrb.
+well-tested font parsers (like Fontisan) and pass the results to eikogram-pdf.
 
 ## Motivation
 
-pdfrb's internal TTF table parser (`TrueType::File#table`) is broken
+eikogram-pdf's internal TTF table parser (`TrueType::File#table`) is broken
 — it returns raw `String` bytes instead of parsed table objects, causing
 `glyph_id_for` to fail for all TrueType/OpenType fonts. This breaks
 `glyph_width`, `measure_text`, `metrics_for`, and font width arrays.
@@ -18,9 +18,9 @@ Fontisan (used by the `idml` gem) correctly parses all TTF tables
 (cmap, hmtx, head, hhea, name) and provides per-glyph widths, metrics,
 and encoding. It is battle-tested across hundreds of font files.
 
-Instead of pdfrb reimplementing TTF parsing (and getting it wrong),
-pdfrb should accept externally-provided metrics. This follows the
-Unix philosophy: do one thing well. pdfrb assembles PDFs; Fontisan
+Instead of eikogram-pdf reimplementing TTF parsing (and getting it wrong),
+eikogram-pdf should accept externally-provided metrics. This follows the
+Unix philosophy: do one thing well. eikogram-pdf assembles PDFs; Fontisan
 parses fonts.
 
 ## Proposed API
@@ -28,7 +28,7 @@ parses fonts.
 ```ruby
 # Register a font with externally-provided metrics.
 # @param name_or_io [String, IO] font file path or IO (for FontFile2
-#   embedding — pdfrb reads the raw bytes, does NOT parse tables).
+#   embedding — eikogram-pdf reads the raw bytes, does NOT parse tables).
 # @param widths [Hash{Integer => Integer}, nil] codepoint → advance
 #   width in font units. Required for correct text width measurement.
 # @param metrics [Hash, nil] font-level metrics:
@@ -42,7 +42,7 @@ def add(name_or_io, widths: nil, metrics: nil, encoding: nil,
         subset: nil, **opts)
 ```
 
-When `widths:` is provided, pdfrb uses it instead of calling the broken
+When `widths:` is provided, eikogram-pdf uses it instead of calling the broken
 `extract_ttf_widths`. When `metrics:` is provided, `metrics_for` returns
 it instead of an empty hash. When `encoding:` is provided, `encode_text`
 uses it instead of the broken cmap parser.
@@ -51,7 +51,7 @@ uses it instead of the broken cmap parser.
 
 ```ruby
 require "fontisan"
-require "pdfrb"
+require "eikogram/pdf"
 
 # Parse font with Fontisan (correct, tested)
 font_path = "/path/to/Arial.ttf"
@@ -66,8 +66,8 @@ metrics = {
 widths = fontisan.hmtx.advance_widths  # {glyph_id => width}
 encoding = fontisan.cmap.code_map       # {codepoint => glyph_id}
 
-# Register with pdfrb using externally-provided data
-doc = Pdfrb::Document.new
+# Register with eikogram-pdf using externally-provided data
+doc = Eikogram::Pdf::Document.new
 font = doc.fonts.add(font_path,
                      widths: widths,
                      metrics: metrics,
@@ -83,7 +83,7 @@ doc.fonts.measure_text("Hello", font: font, size: 12)  # => ~28.0
 The `idml` gem already has `FontMetrics` (Fontisan-based) that provides
 `glyph_width(codepoint)`, `units_per_em`, `ascent`, `descent`. It would
 build the `widths:` and `metrics:` hashes from FontMetrics and pass them
-to pdfrb:
+to eikogram-pdf:
 
 ```ruby
 # In Idml::Render::Pipeline
@@ -111,13 +111,13 @@ font_name = writer.register_font_with_metrics(
 4. In `encode_text(text, font)`: if external encoding provided, use it
    for codepoint → glyph ID mapping. Otherwise fall back to existing
    encoding.
-5. FontFile2 embedding reads the raw file bytes (pdfrb already does
+5. FontFile2 embedding reads the raw file bytes (eikogram-pdf already does
    this correctly — the bug is only in table *parsing*, not file reading).
 
-## What pdfrb should NOT do
+## What eikogram-pdf should NOT do
 
 - Parse TTF/OTF tables internally — this is Fontisan's job.
-- Depend on Fontisan — pdfrb should remain dependency-free for font
+- Depend on Fontisan — eikogram-pdf should remain dependency-free for font
   parsing. The caller decides which parser to use.
 - Reimplement cmap/hmtx/head/hhea/name parsing — these are complex
   binary formats with many edge cases that Fontisan handles correctly.
@@ -125,5 +125,5 @@ font_name = writer.register_font_with_metrics(
 ## Priority
 
 **Critical** — this unblocks TODOs 52 and 63 in the idml gem. Without
-external metrics support, the idml gem cannot use pdfrb's measurement
-API and must keep its entire text engine separate from pdfrb.
+external metrics support, the idml gem cannot use eikogram-pdf's measurement
+API and must keep its entire text engine separate from eikogram-pdf.

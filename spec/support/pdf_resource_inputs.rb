@@ -6,7 +6,7 @@ require "zlib"
 # This generator does not mutate arbitrary PDF bytes.
 class PdfResourceInputs
   def self.seed
-    Integer(ENV.fetch("PDFRB_RESOURCE_SEED", "139"), 10)
+    Integer(ENV.fetch("EIKOGRAM_PDF_RESOURCE_SEED", "139"), 10)
   end
 
   def initialize(seed)
@@ -17,9 +17,9 @@ class PdfResourceInputs
     operands = Array.new(4) { @random.rand(1..1000) }
     content = "q\n#{operands.join(' ')} re\nf\nQ\n"
     values = [@random.rand(-1000..1000), { Nested: [true, false, nil] }]
-    document = Pdfrb::Document.new
+    document = Eikogram::Pdf::Document.new
     document.pages.add
-    stream = document.add({ Filter: :FlateDecode, Values: values }, type: Pdfrb::Model::Cos::Stream)
+    stream = document.add({ Filter: :FlateDecode, Values: values }, type: Eikogram::Pdf::Model::Cos::Stream)
     stream.stream = Zlib::Deflate.deflate(content)
     output = StringIO.new("".b)
     document.write(io: output)
