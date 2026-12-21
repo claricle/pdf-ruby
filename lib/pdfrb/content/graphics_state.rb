@@ -11,7 +11,8 @@ module Pdfrb
                   :line_width, :line_cap, :line_join, :miter_limit,
                   :dash_pattern, :flatness, :alpha_is_shape,
                   :stroke_alpha, :fill_alpha, :blend_mode, :soft_mask,
-                  :overprint, :overprint_mode, :clip_path
+                  :overprint, :overprint_mode, :clip_path,
+                  :text_knockout, :font
 
       # Keep the explicit state keywords backward compatible as fields grow.
       # rubocop:disable-next Metrics/ParameterLists
@@ -23,8 +24,12 @@ module Pdfrb
                      flatness: 0, alpha_is_shape: false,
                      stroke_alpha: 1.0, fill_alpha: 1.0,
                      blend_mode: :Normal, soft_mask: nil,
-                     overprint: false, overprint_mode: 0, clip_path: [].freeze)
+                     overprint: false, overprint_mode: 0, clip_path: [].freeze,
+                     text_knockout: true, font: nil)
         @clip_path = clip_path
+        @text_knockout = text_knockout
+        # [font dictionary, size] from an ExtGState /Font entry (s8.4.5).
+        @font = font
         @ctm = ctm
         @text_state = text_state
         @fill_color = fill_color
@@ -60,7 +65,8 @@ module Pdfrb
           alpha_is_shape: @alpha_is_shape, stroke_alpha: @stroke_alpha,
           fill_alpha: @fill_alpha, blend_mode: @blend_mode,
           soft_mask: @soft_mask, overprint: @overprint,
-          overprint_mode: @overprint_mode, clip_path: @clip_path
+          overprint_mode: @overprint_mode, clip_path: @clip_path,
+          text_knockout: @text_knockout, font: @font
         }
       end
 

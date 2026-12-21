@@ -10,11 +10,37 @@ module Pdfrb
     # Mirrors HexaPDF::Content::Processor.
     class Processor
       UnsupportedOperator = Data.define(:operator, :page, :offset)
+      # A `gs` operand that names no ExtGState in the resources
+      # (+reason+ :missing) or one that does not resolve to a dictionary
+      # (+reason+ :unreadable).
+      ExtGStateUnavailable = Data.define(:name, :page, :reason)
 
-      attr_reader :graphics_state, :state_stack, :warnings
+      # ExtGState scalar entries (s8.4.5, Table 57) and the GraphicsState
+      # field each one sets, with the operand classes it may have.
+      BOOLEAN = [TrueClass, FalseClass].freeze
+      EXTGSTATE_SCALARS = {
+        LW: [:line_width, [Numeric]],
+        LC: [:line_cap, [Integer]],
+        LJ: [:line_join, [Integer]],
+        ML: [:miter_limit, [Numeric]],
+        CA: [:stroke_alpha, [Numeric]],
+        ca: [:fill_alpha, [Numeric]],
+        AIS: [:alpha_is_shape, BOOLEAN],
+        TK: [:text_knockout, BOOLEAN],
+      }.freeze
 
-      def initialize(config: Pdfrb::Configuration.new)
+      attr_reader :graphics_state, :state_stack, :warnings, :resources, :document
+
+      # +resources+ is the Resources dictionary in effect for the content
+      # (a Hash, a COS dictionary, or a Reference); +document+ resolves
+      # indirect references in it. Both are optional: without them `gs`
+      # records an ExtGStateUnavailable warning.
+      def initialize(config: Pdfrb::Configuration.new, resources: nil, document: nil)
         @config = config
+        @resources = resources
+        @document = document
+        # Not @page: subclasses (TextCollector) keep their page object there.
+        @warning_page = nil
         @graphics_state = GraphicsState.new
         @state_stack = []
         @current_path = []
@@ -27,6 +53,7 @@ module Pdfrb
       # warnings. Page is optional caller-supplied context; offsets are byte
       # positions in the input stream.
       def process(io_or_string, page: nil)
+        @warning_page = page
         Parser.parse(io_or_string, config: @config).each_invocation do |op_class, operands|
           if op_class.is_a?(Operator::Unknown)
             @warnings << UnsupportedOperator.new(operator: op_class.name, page: page, offset: op_class.offset)
@@ -96,7 +123,22 @@ module Pdfrb
       def path_close; end
       def path_rectangle(_x, _y, _w, _h); end
       def path_end; end
-      def apply_extgstate(_name); end
+
+      # `gs`: merge the named ExtGState's known entries into the current
+      # graphics state. Entries of the wrong type are ignored; a missing
+      # or unreadable dictionary records an ExtGStateUnavailable warning.
+      def apply_extgstate(name)
+        resource_dict = dictionary(@resources) || {}
+        table = dictionary(resource_dict[:ExtGState]) || {}
+        return warn_extgstate(name, :missing) unless table.key?(name)
+
+        params = dictionary(table[name])
+        return warn_extgstate(name, :unreadable) unless params
+
+        apply_extgstate_params(params)
+      rescue Pdfrb::Error
+        warn_extgstate(name, :unreadable)
+      end
 
       def begin_marked_content(_tag, _properties = nil); end
       def end_marked_content; end
@@ -109,6 +151,81 @@ module Pdfrb
       def inline_image(_image); end
 
       private
+
+      def apply_extgstate_params(params)
+        overrides = {}
+        EXTGSTATE_SCALARS.each do |key, (field, classes)|
+          next unless params.key?(key)
+
+          value = plain(params[key])
+          overrides[field] = value if classes.any? { |klass| value.is_a?(klass) }
+        end
+        merge_dash(overrides, plain(params[:D])) if params.key?(:D)
+        merge_blend_mode(overrides, plain(params[:BM])) if params.key?(:BM)
+        merge_soft_mask(overrides, params[:SMask]) if params.key?(:SMask)
+        update_graphics_state(**overrides) unless overrides.empty?
+        merge_font(plain(params[:Font])) if params.key?(:Font)
+      end
+
+      # /D [dash_array phase], stored the way the `d` operator stores it.
+      def merge_dash(overrides, value)
+        return unless value.is_a?(Array) && value.length == 2
+
+        array = plain(value[0])
+        phase = plain(value[1])
+        return unless array.is_a?(Array) && phase.is_a?(Numeric)
+
+        dashes = array.map { |n| plain(n) }
+        return unless dashes.all?(Numeric)
+
+        overrides[:dash_pattern] = [dashes.freeze, phase.to_i].freeze
+      end
+
+      # /BM is a name or (deprecated) an array of names; the first one
+      # is used.
+      def merge_blend_mode(overrides, value)
+        mode = value.is_a?(Array) ? plain(value.first) : value
+        overrides[:blend_mode] = mode if mode.is_a?(Symbol)
+      end
+
+      # /SMask is /None (no mask) or a soft-mask dictionary.
+      def merge_soft_mask(overrides, value)
+        resolved = plain(value)
+        if resolved == :None
+          overrides[:soft_mask] = nil
+        elsif (mask = dictionary(value))
+          overrides[:soft_mask] = mask
+        end
+      end
+
+      # /Font [font size] sets the font and size in one entry.
+      def merge_font(value)
+        return unless value.is_a?(Array) && value.length == 2
+
+        font = dictionary(value[0])
+        size = plain(value[1])
+        return unless font && size.is_a?(Numeric)
+
+        update_graphics_state(font: [font, size].freeze)
+        update_text_state(font_size: size)
+      end
+
+      def warn_extgstate(name, reason)
+        @warnings << ExtGStateUnavailable.new(name: name, page: @warning_page, reason: reason)
+        nil
+      end
+
+      # The raw Ruby value behind +value+: References resolved against
+      # the document, Model objects unwrapped.
+      def plain(value)
+        value = @document.resolve(value) if @document && value.is_a?(Pdfrb::Model::Reference)
+        value.is_a?(Pdfrb::Model::Object) ? value.value : value
+      end
+
+      def dictionary(value)
+        resolved = plain(value)
+        resolved.is_a?(Hash) ? resolved : nil
+      end
 
       # Record independently of overridable path hooks. Each command keeps
       # its CTM because paths can span changes to the graphics state.

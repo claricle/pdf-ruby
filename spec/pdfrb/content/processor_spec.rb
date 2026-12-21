@@ -180,3 +180,84 @@ RSpec.describe Pdfrb::Content::Processor, "#process" do
     expect(path.first[1]).to be_frozen
   end
 end
+
+RSpec.describe Pdfrb::Content::Processor, "#apply_extgstate" do
+  let(:document) { Pdfrb::Document.new }
+  let(:soft_mask) { { Type: :Mask, S: :Luminosity, G: Pdfrb::Model::Reference.new(99) } }
+  let(:transparent) do
+    document.add({ Type: :ExtGState, CA: 0.25, ca: 0.5, BM: :Multiply,
+                   SMask: document.add(soft_mask).ref, LW: 4,
+                   LC: 1, LJ: 2, ML: 3.5, D: [[3, 1], 2], AIS: true, TK: false }).ref
+  end
+  let(:resources) { { ExtGState: { GS1: transparent, GS2: { SMask: :None, BM: %i[Screen Normal] } } } }
+  let(:processor) { described_class.new(resources: resources, document: document) }
+
+  it "merges CA, ca, BM, SMask and LW from a referenced ExtGState" do
+    processor.process("/GS1 gs")
+    state = processor.graphics_state
+    expect([state.stroke_alpha, state.fill_alpha, state.blend_mode]).to eq([0.25, 0.5, :Multiply])
+    expect(state.soft_mask).to eq(soft_mask)
+    expect(state.line_width).to eq(4.0)
+    expect(processor.warnings).to be_empty
+  end
+
+  it "merges line cap, join, miter limit, dash, AIS and TK" do
+    processor.process("/GS1 gs")
+    state = processor.graphics_state
+    expect([state.line_cap, state.line_join, state.miter_limit]).to eq([1, 2, 3.5])
+    expect(state.dash_pattern).to eq([[3, 1], 2])
+    expect(state.dash_pattern).to be_frozen
+    expect([state.alpha_is_shape, state.text_knockout]).to eq([true, false])
+  end
+
+  it "clears the soft mask on /None and takes the first blend mode of an array" do
+    processor.process("/GS1 gs /GS2 gs")
+    expect(processor.graphics_state.soft_mask).to be_nil
+    expect(processor.graphics_state.blend_mode).to eq(:Screen)
+    expect(processor.graphics_state.fill_alpha).to eq(0.5)
+  end
+
+  it "restores the pre-gs values on Q" do
+    processor.process("q /GS1 gs Q")
+    state = processor.graphics_state
+    expect([state.stroke_alpha, state.fill_alpha, state.blend_mode]).to eq([1.0, 1.0, :Normal])
+    expect([state.soft_mask, state.line_width]).to eq([nil, 1.0])
+  end
+
+  it "sets the font and size from /Font" do
+    font = document.add({ Type: :Font, Subtype: :Type1, BaseFont: :Helvetica })
+    processor = described_class.new(resources: { ExtGState: { F: { Font: [font.ref, 9] } } },
+                                    document: document)
+    processor.process("/F gs")
+    expect(processor.graphics_state.font).to eq([font.value, 9])
+    expect(processor.graphics_state.text_state.font_size).to eq(9.0)
+  end
+
+  it "ignores entries of the wrong type" do
+    processor = described_class.new(resources: { ExtGState: { X: { LW: :wide, CA: 0.3 } } })
+    processor.process("/X gs")
+    expect(processor.graphics_state.line_width).to eq(1.0)
+    expect(processor.graphics_state.stroke_alpha).to eq(0.3)
+  end
+
+  it "records a warning for a name missing from the resources" do
+    processor.process("/Nope gs 2 w", page: 3)
+    expect(processor.warnings).to eq(
+      [described_class::ExtGStateUnavailable.new(name: :Nope, page: 3, reason: :missing)]
+    )
+    expect(processor.graphics_state.line_width).to eq(2.0)
+  end
+
+  it "records a warning when there are no resources at all" do
+    processor = described_class.new
+    processor.process("/GS1 gs")
+    expect(processor.warnings.map(&:reason)).to eq([:missing])
+  end
+
+  it "records a warning for an entry that does not resolve to a dictionary" do
+    processor = described_class.new(resources: { ExtGState: { GS1: Pdfrb::Model::Reference.new(500) } },
+                                    document: document)
+    processor.process("/GS1 gs")
+    expect(processor.warnings.map(&:reason)).to eq([:unreadable])
+  end
+end
