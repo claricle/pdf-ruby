@@ -76,4 +76,16 @@ RSpec.describe Pdfrb::Task::XObjectInventory do
     expect(entry.width).to be_nil
     expect(entry.page_indices).to eq([0])
   end
+
+  it "lists an unreadable XObject shared across pages once, keyed by its reference" do
+    broken = image
+    doc.pages.add[:Resources] = { XObject: { X: Pdfrb::Model::Reference.new(broken.oid) } }
+    doc.pages.add[:Resources] = { XObject: { X: Pdfrb::Model::Reference.new(broken.oid) } }
+    allow(doc).to receive(:resolve).and_call_original
+    allow(doc).to receive(:resolve).with(broken.ref).and_raise(Pdfrb::Error, "broken xobject")
+
+    entries = described_class.call(doc)
+    expect(entries.size).to eq(1)
+    expect(entries.first.to_h).to include(oid: broken.oid, kind: nil, page_indices: [0, 1])
+  end
 end

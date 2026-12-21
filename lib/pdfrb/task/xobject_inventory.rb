@@ -27,7 +27,7 @@ module Pdfrb
         entries = {}
         @document.pages.each_with_index do |page, index|
           @resources.each(page, :XObject) do |_name, xobject|
-            key = identity(xobject)
+            key = @resources.identity(xobject)
             entry = entries[key] ||= describe(xobject)
             entry.page_indices << index unless entry.page_indices.last == index
           end
@@ -41,16 +41,11 @@ module Pdfrb
 
       private
 
-      def identity(xobject)
-        @resources.identity(@document.resolve(xobject))
-      rescue Pdfrb::Error
-        [:direct, xobject.object_id]
-      end
-
       def describe(xobject)
         entry = Entry.new(page_indices: [])
+        entry.oid = xobject.oid if xobject.is_a?(Pdfrb::Model::Reference)
         object = @document.resolve(xobject)
-        entry.oid = object.oid if object.is_a?(Pdfrb::Model::Object) && object.indirect?
+        entry.oid ||= object.oid if object.is_a?(Pdfrb::Model::Object) && object.indirect?
         dict = @resources.dictionary(object)
         kind = direct(dict[:Subtype])
         entry.kind = kind if %i[Image Form].include?(kind)
