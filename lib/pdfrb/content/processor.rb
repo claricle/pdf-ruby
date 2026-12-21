@@ -23,6 +23,10 @@ module Pdfrb
       # A +gs+ entry whose value has the wrong type for its key; skipped.
       InvalidExtGState = Data.define(:key, :value, :page)
 
+      # An +sh+ operand whose resource is not a dictionary or has a missing
+      # or unknown /ShadingType; the hook is not called.
+      InvalidShading = Data.define(:name, :value, :page)
+
       SHADING_CLASSES = {
         1 => Pdfrb::Model::Type::ShadingType1, 2 => Pdfrb::Model::Type::ShadingType2,
         3 => Pdfrb::Model::Type::ShadingType3, 4 => Pdfrb::Model::Type::ShadingType4,
@@ -118,10 +122,19 @@ module Pdfrb
       # +sh+: look the name up in /Shading and hand the typed shading to
       # #draw_shading with the current graphics state. Override either.
       def paint_shading(name)
-        shading = typed_shading(lookup_resource(:Shading, name))
-        return draw_shading(shading, @graphics_state) unless shading.nil?
+        entry = lookup_resource(:Shading, name)
+        if entry.nil?
+          @warnings << MissingResource.new(category: :Shading, name: name, page: @page)
+          return
+        end
 
-        @warnings << MissingResource.new(category: :Shading, name: name, page: @page)
+        shading = typed_shading(entry)
+        if shading.nil?
+          @warnings << InvalidShading.new(name: name, value: entry, page: @page)
+          return
+        end
+
+        draw_shading(shading, @graphics_state)
       end
 
       def draw_shading(_shading, _graphics_state); end
@@ -208,10 +221,10 @@ module Pdfrb
         return entry if SHADING_CLASSES.values.any? { |klass| entry.is_a?(klass) }
 
         fields = entry.is_a?(Pdfrb::Model::Cos::Dictionary) ? entry.value : entry
-        return entry unless fields.is_a?(Hash)
+        return nil unless fields.is_a?(Hash)
 
-        klass = SHADING_CLASSES.fetch(fields[:ShadingType], Pdfrb::Model::Type::Shading)
-        return entry if entry.is_a?(Pdfrb::Model::Type::Shading) && klass == Pdfrb::Model::Type::Shading
+        klass = SHADING_CLASSES[fields[:ShadingType]]
+        return nil if klass.nil?
 
         build_shading(klass, entry, fields)
       end

@@ -262,6 +262,15 @@ RSpec.describe Pdfrb::Content::Processor, "#apply_extgstate and #paint_shading" 
     expect(processor.warnings).to all(be_a(described_class::InvalidExtGState))
   end
 
+  it "warns and skips the hook for invalid shadings and non-dictionary entries" do
+    res = Pdfrb::Model::Type::Resources.new({ Shading: { S1: { ShadingType: 9 }, S2: {}, S3: 5 } })
+    processor = recorder_class.new
+    expect { processor.process("/S1 sh /S2 sh /S3 sh", resources: res) }.not_to raise_error
+    expect(processor.drawn).to be_nil
+    expect(processor.warnings).to all(be_a(described_class::InvalidShading))
+    expect(processor.warnings.map(&:name)).to eq(%i[S1 S2 S3])
+  end
+
   it "gives sh typed stream shadings (types 4-7) in hash form" do
     [4, 7].each do |type|
       res = Pdfrb::Model::Type::Resources.new({ Shading: { S: { ShadingType: type } } })
