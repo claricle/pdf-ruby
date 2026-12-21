@@ -6,11 +6,17 @@ module Pdfrb
     # Walks pages, extracts text, inventories fonts/images,
     # inspects outlines and metadata. Produces a Report.
     class Comparator
+      COLOR_SPACE_PROPERTIES = %i[family components icc_n alternate base colorant_names].freeze
+      XOBJECT_PROPERTIES = %i[bits_per_component color_space filters smask group
+                              group_color_space isolated knockout].freeze
+
       def compare(left, right)
         Report.new(
           page_count_delta: page_count_delta(left, right),
           per_page_text_diffs: per_page_text_diffs(left, right),
           font_diff: font_diff(left, right),
+          color_space_diff: color_space_diff(left, right),
+          xobject_diff: xobject_diff(left, right),
           image_count_delta: image_count_delta(left, right),
           outline_diff: outline_diff(left, right),
           metadata_diff: metadata_diff(left, right),
@@ -125,6 +131,68 @@ module Pdfrb
         counts.flat_map do |properties, count|
           [properties] * [count - other.fetch(properties, 0), 0].max
         end.sort_by { |properties| [properties[:embedded] ? 1 : 0, properties[:program].to_s] }
+      end
+
+      # Colour spaces are matched by resource name; same-name variants (from
+      # different pages) are matched by property, like fonts.
+      def color_space_diff(left, right)
+        inventory_diff(inventory_color_spaces(left), inventory_color_spaces(right), :color_space)
+      end
+
+      # Image and Form XObjects have no stable identity across files, so they
+      # are matched by kind and size ("Image 4x2", "Form [0, 0, 10, 20]").
+      def xobject_diff(left, right)
+        inventory_diff(inventory_xobjects(left), inventory_xobjects(right), :xobject)
+      end
+
+      def inventory_color_spaces(doc)
+        Pdfrb::Task::ColorSpaceInventory.call(doc).each_with_object({}) do |entry, spaces|
+          (spaces[entry.name] ||= []) << entry.to_h.slice(*COLOR_SPACE_PROPERTIES)
+        end
+      rescue StandardError
+        {}
+      end
+
+      def inventory_xobjects(doc)
+        Pdfrb::Task::XObjectInventory.call(doc).each_with_object({}) do |entry, xobjects|
+          (xobjects[xobject_label(entry)] ||= []) << entry.to_h.slice(*XOBJECT_PROPERTIES)
+        end
+      rescue StandardError
+        {}
+      end
+
+      def xobject_label(entry)
+        case entry.kind
+        when :Image then "Image #{entry.width}x#{entry.height}"
+        when :Form then "Form #{entry.bbox.inspect}"
+        else "Unknown"
+        end
+      end
+
+      # Same result shape as font_diff: added/removed/common keys plus
+      # changed pairs of { <label>: key, left: props, right: props }.
+      def inventory_diff(left_items, right_items, label)
+        common = (left_items.keys & right_items.keys).sort
+        added = right_items.keys - left_items.keys
+        removed = left_items.keys - right_items.keys
+        changed = common.flat_map do |key|
+          left_counts = left_items[key].tally
+          right_counts = right_items[key].tally
+          before = unmatched_properties(left_counts, right_counts)
+          after = unmatched_properties(right_counts, left_counts)
+          pairs = [before.length, after.length].min
+          removed.concat([key] * (before.length - pairs))
+          added.concat([key] * (after.length - pairs))
+          Array.new(pairs) { |index| { label => key, left: before[index], right: after[index] } }
+        end
+
+        { added: added.sort, removed: removed.sort, common: common, changed: changed }
+      end
+
+      def unmatched_properties(counts, other)
+        counts.flat_map do |properties, count|
+          [properties] * [count - other.fetch(properties, 0), 0].max
+        end.sort_by(&:inspect)
       end
 
       def image_count_delta(left, right)

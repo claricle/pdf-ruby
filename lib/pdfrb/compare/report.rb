@@ -4,16 +4,20 @@ module Pdfrb
   module Compare
     # Result of comparing two PDFs. Immutable value object.
     class Report
+      EMPTY_DIFF = { added: [], removed: [], common: [], changed: [] }.freeze
+
       attr_reader :page_count_delta, :per_page_text_diffs,
-                  :font_diff, :image_count_delta,
+                  :font_diff, :color_space_diff, :xobject_diff, :image_count_delta,
                   :outline_diff, :metadata_diff, :structural_diffs
 
       def initialize(page_count_delta:, per_page_text_diffs:, font_diff:,
                      image_count_delta:, outline_diff:, metadata_diff:,
-                     structural_diffs:)
+                     structural_diffs:, color_space_diff: EMPTY_DIFF, xobject_diff: EMPTY_DIFF)
         @page_count_delta = page_count_delta
         @per_page_text_diffs = per_page_text_diffs.freeze
         @font_diff = font_diff.freeze
+        @color_space_diff = color_space_diff.freeze
+        @xobject_diff = xobject_diff.freeze
         @image_count_delta = image_count_delta
         @outline_diff = outline_diff.freeze
         @metadata_diff = metadata_diff.freeze
@@ -26,6 +30,7 @@ module Pdfrb
         return false unless @per_page_text_diffs.empty?
         return false unless @font_diff[:added].empty? && @font_diff[:removed].empty?
         return false unless Array(@font_diff[:changed]).empty?
+        return false unless diff_empty?(@color_space_diff) && diff_empty?(@xobject_diff)
         return false unless @image_count_delta.zero?
         return false unless @structural_diffs.empty?
 
@@ -60,6 +65,8 @@ module Pdfrb
           page_count_delta: @page_count_delta,
           per_page_text_diffs: @per_page_text_diffs,
           font_diff: @font_diff,
+          color_space_diff: @color_space_diff,
+          xobject_diff: @xobject_diff,
           image_count_delta: @image_count_delta,
           outline_diff: @outline_diff,
           metadata_diff: @metadata_diff,
@@ -74,7 +81,19 @@ module Pdfrb
         sim = (similarity * 100).round(1)
         "#{status} (#{sim}% similarity, page_delta=#{@page_count_delta}, " \
           "text_diffs=#{@per_page_text_diffs.length}, " \
-          "font_changes=#{font_changes})"
+          "font_changes=#{font_changes}, " \
+          "color_space_changes=#{diff_size(@color_space_diff)}, " \
+          "xobject_changes=#{diff_size(@xobject_diff)})"
+      end
+
+      private
+
+      def diff_size(diff)
+        diff[:added].length + diff[:removed].length + diff[:changed].length
+      end
+
+      def diff_empty?(diff)
+        diff_size(diff).zero?
       end
     end
   end

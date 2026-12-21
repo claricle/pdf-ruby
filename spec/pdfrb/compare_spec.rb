@@ -224,6 +224,86 @@ RSpec.describe Pdfrb::Compare do
     end
   end
 
+  describe "colour space and XObject comparison" do
+    def resources_pdf(color_spaces: nil, image: nil)
+      doc = Pdfrb::Document.new
+      resources = {}
+      resources[:ColorSpace] = color_spaces.call(doc) if color_spaces
+      if image
+        stream = doc.add({ Type: :XObject, Subtype: :Image, Width: 4, Height: 2,
+                           ColorSpace: :DeviceRGB, BitsPerComponent: 8 }.merge(image),
+                         type: Pdfrb::Model::Cos::Stream)
+        stream.stream = "x" * 24
+        resources[:XObject] = { Im0: stream.ref }
+      end
+      doc.pages.add[:Resources] = resources
+      io = StringIO.new
+      doc.write(io: io)
+      io.string
+    end
+
+    def icc(components, **fields)
+      lambda do |doc|
+        profile = doc.add({ N: components }.merge(fields), type: Pdfrb::Model::Cos::Stream)
+        profile.stream = "profile"
+        { Cs0: [:ICCBased, profile.ref] }
+      end
+    end
+
+    it "reports a changed ICC colour space" do
+      left = resources_pdf(color_spaces: icc(3))
+      right = resources_pdf(color_spaces: icc(4, Alternate: :DeviceCMYK))
+      report = described_class.compare(left, right)
+
+      expect(report.color_space_diff).to include(added: [], removed: [], common: ["Cs0"])
+      change = report.color_space_diff[:changed].first
+      expect(change).to include(color_space: "Cs0")
+      expect(change[:left]).to include(family: :ICCBased, icc_n: 3, alternate: nil)
+      expect(change[:right]).to include(family: :ICCBased, icc_n: 4, alternate: :DeviceCMYK)
+      expect(report.equivalent?).to be(false)
+      expect(report.summary).to include("DIFFERENT", "color_space_changes=1")
+    end
+
+    it "reports added and removed colour spaces" do
+      left = resources_pdf(color_spaces: ->(_doc) { { Old: :DeviceGray } })
+      right = resources_pdf(color_spaces: ->(_doc) { { New: :DeviceRGB } })
+      report = described_class.compare(left, right)
+
+      expect(report.color_space_diff).to include(added: ["New"], removed: ["Old"], changed: [])
+      expect(report.equivalent?).to be(false)
+    end
+
+    it "reports a changed image filter" do
+      left = resources_pdf(image: {})
+      right = resources_pdf(image: { Filter: :FlateDecode })
+      report = described_class.compare(left, right)
+
+      expect(report.xobject_diff[:common]).to eq(["Image 4x2"])
+      change = report.xobject_diff[:changed].first
+      expect(change).to include(xobject: "Image 4x2")
+      expect(change[:left]).to include(filters: [])
+      expect(change[:right]).to include(filters: [:FlateDecode])
+      expect(report.equivalent?).to be(false)
+      expect(report.summary).to include("xobject_changes=1")
+    end
+
+    it "reports a resized image as removed and added" do
+      report = described_class.compare(resources_pdf(image: {}), resources_pdf(image: { Width: 8 }))
+
+      expect(report.xobject_diff).to include(added: ["Image 8x2"], removed: ["Image 4x2"], changed: [])
+    end
+
+    it "reports nothing for identical documents" do
+      pdf = resources_pdf(color_spaces: icc(3), image: { Filter: :FlateDecode })
+      report = described_class.compare(pdf, pdf.dup)
+
+      expect(report.color_space_diff).to eq(added: [], removed: [], common: ["Cs0"], changed: [])
+      expect(report.xobject_diff).to eq(added: [], removed: [], common: ["Image 4x2"], changed: [])
+      expect(report.summary).to include("color_space_changes=0", "xobject_changes=0")
+      expect(report.to_h).to include(:color_space_diff, :xobject_diff)
+    end
+  end
+
   describe "outline comparison" do
     it "detects added bookmarks" do
       doc_without = Pdfrb::Document.new.tap { |d| d.pages.add }
