@@ -30,6 +30,7 @@ module Pdfrb
         @pending_clip = nil
         @warnings = []
         @resources = nil
+        @document = nil
       end
 
       # Feed +bytes+ (or IO) through the parser, invoking each
@@ -39,8 +40,13 @@ module Pdfrb
       # Hash) is where +gs+ and +sh+ look names up; it defaults to the page's
       # (inherited) /Resources. Pass a form's resources when processing a form.
       def process(io_or_string, page: nil, resources: nil)
-        @page = page
-        @resources = resources || (page.resources if page.is_a?(Pdfrb::Model::Type::Page))
+        # Resources persist across calls (like the graphics state); a call
+        # that names a page or resources replaces them.
+        if page || resources
+          @page = page
+          @resources = resources || (page.resources if page.is_a?(Pdfrb::Model::Type::Page))
+          @document = [@resources, page].find { |o| o.is_a?(Pdfrb::Model::Object) && o.document }&.document
+        end
         Parser.parse(io_or_string, config: @config).each_invocation do |op_class, operands|
           if op_class.is_a?(Operator::Unknown)
             @warnings << UnsupportedOperator.new(operator: op_class.name, page: page, offset: op_class.offset)
@@ -174,15 +180,20 @@ module Pdfrb
       # Resource entries from a plain Hash come back unwrapped; give them the
       # dictionary class for their /ShadingType. Typed objects pass through.
       def typed_shading(entry)
-        return entry unless entry.is_a?(Hash)
+        return entry if entry.is_a?(Pdfrb::Model::Cos::Stream) || entry.is_a?(Pdfrb::Model::Type::Shading)
 
-        klass = case entry[:ShadingType]
+        fields = entry.is_a?(Pdfrb::Model::Cos::Dictionary) ? entry.value : entry
+        return entry unless fields.is_a?(Hash)
+
+        klass = case fields[:ShadingType]
                 when 1 then Pdfrb::Model::Type::ShadingType1
                 when 2 then Pdfrb::Model::Type::ShadingType2
                 when 3 then Pdfrb::Model::Type::ShadingType3
                 else Pdfrb::Model::Type::Shading
                 end
-        klass.new(entry)
+        return klass.new(fields) if entry.equal?(fields)
+
+        klass.new(fields, oid: entry.oid, gen: entry.gen, document: entry.document)
       end
 
       def lookup_resource(category, name)
@@ -191,9 +202,23 @@ module Pdfrb
 
       def entry_of(container, key)
         key = key.to_sym if key.is_a?(String)
-        case container
-        when Pdfrb::Model::Cos::Dictionary, Hash then container[key]
+        value = case container
+                when Pdfrb::Model::Cos::Dictionary, Hash then container[key]
+                end
+        resolve_reference(value)
+      end
+
+      # Plain-Hash resources keep indirect references; resolve them through
+      # the page's document. An unresolvable reference counts as missing.
+      def resolve_reference(value)
+        return value unless value.is_a?(Pdfrb::Model::Reference)
+        return nil if @document.nil?
+
+        resolved = value.deref(@document)
+        if resolved.is_a?(Pdfrb::Model::Object) && !resolved.is_a?(Pdfrb::Model::Cos::Dictionary)
+          resolved = resolved.value
         end
+        resolved.is_a?(Pdfrb::Model::Reference) ? nil : resolved
       end
 
       # Record independently of overridable path hooks. Each command keeps

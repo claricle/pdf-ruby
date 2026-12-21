@@ -244,4 +244,39 @@ RSpec.describe Pdfrb::Content::Processor, "#apply_extgstate and #paint_shading" 
     processor = recorder_class.new.process("/GS1 gs")
     expect(processor.warnings.map(&:category)).to eq([:ExtGState])
   end
+
+  it "keeps resources from an earlier process call" do
+    processor = recorder_class.new
+    processor.process("/GS1 gs", resources: resources)
+    processor.process("q /GS1 gs /Sh1 sh Q")
+    expect(processor.warnings).to be_empty
+    expect(processor.drawn.length).to eq(1)
+  end
+
+  context "with indirect references in a parsed document's resources" do
+    def parsed_page
+      doc = Pdfrb::Document.new
+      gs = doc.add({ Type: :ExtGState, CA: 0.5, ca: 0.25, BM: :Multiply, D: [[2, 1], 0], LW: 3 })
+      sh = doc.add({ ShadingType: 2, ColorSpace: :DeviceRGB, Coords: [0, 0, 1, 1] })
+      doc.pages.add[:Resources] = { ExtGState: { G: gs.ref }, Shading: { S: sh.ref } }
+      output = StringIO.new("".b)
+      doc.write(io: output)
+      Pdfrb::Document.new(io: StringIO.new(output.string)).pages.first
+    end
+
+    it "resolves gs through the reference" do
+      processor = recorder_class.new.process("/G gs", page: parsed_page)
+      expect(processor.graphics_state).to have_attributes(
+        stroke_alpha: 0.5, fill_alpha: 0.25, blend_mode: :Multiply,
+        dash_pattern: [[2, 1], 0], line_width: 3.0
+      )
+      expect(processor.warnings).to be_empty
+    end
+
+    it "gives sh a typed shading object, not a reference" do
+      processor = recorder_class.new.process("/S sh", page: parsed_page)
+      expect(processor.drawn.first.first).to be_a(Pdfrb::Model::Type::Shading)
+      expect(processor.drawn.first.first.shading_type).to eq(2)
+    end
+  end
 end
