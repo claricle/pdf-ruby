@@ -2,8 +2,8 @@
 
 ## Summary
 
-`Pdfrb::Document::Fonts` references `StringIO` without requiring it.
-When pdfrb is loaded without another gem that happens to require
+`Eikogram::Pdf::Document::Fonts` references `StringIO` without requiring it.
+When eikogram-pdf is loaded without another gem that happens to require
 `stringio` first, `Fonts#register_font` raises `NameError`.
 
 ## Bug description
@@ -28,10 +28,10 @@ There is no `require "stringio"` at the top of `fonts.rb`.
 
 ```ruby
 # In a clean Ruby process where stringio hasn't been loaded:
-require "pdfrb"
-doc = Pdfrb::Document.new
+require "eikogram/pdf"
+doc = Eikogram::Pdf::Document.new
 doc.fonts.add("/path/to/font.ttf")
-# NameError: uninitialized constant Pdfrb::Document::Fonts::StringIO
+# NameError: uninitialized constant Eikogram::Pdf::Document::Fonts::StringIO
 ```
 
 In practice, other gems often load `stringio` first, masking this bug.
@@ -39,13 +39,13 @@ But it surfaces in minimal environments.
 
 ## Proposed fix
 
-Add to the top of `lib/pdfrb/document/fonts.rb`:
+Add to the top of `lib/eikogram/pdf/document/fonts.rb`:
 
 ```ruby
 require "stringio"
 ```
 
-Or add it to `lib/pdfrb.rb` (the main entry point).
+Or add it to `lib/eikogram/pdf.rb` (the main entry point).
 
 ## Priority
 
