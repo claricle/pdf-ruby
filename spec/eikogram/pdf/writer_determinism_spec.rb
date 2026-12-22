@@ -11,7 +11,7 @@ require "stringio"
 # draws random salts / file keys per write, so encrypted output is
 # intentionally non-deterministic.
 RSpec.describe "Writer determinism" do
-  let(:png_path) { File.expand_path("../fixtures/images/test.png", __dir__) }
+  let(:png_path) { File.expand_path("../../fixtures/images/test.png", __dir__) }
 
   def ttf_data
     head = "\x00".b * 54
@@ -21,7 +21,7 @@ RSpec.describe "Writer determinism" do
     map = Array.new(256, 0)
     map[0x48] = 1
     cmap = [0, 1, 3, 1, 12].pack("n4N") + [0, 262, 0].pack("n3") + map.pack("C256")
-    Pdfrb::Font::Sfnt.rebuild(
+    Eikogram::Pdf::Font::Sfnt.rebuild(
       "\x00\x01\x00\x00".b,
       "head" => head, "hhea" => hhea,
       "maxp" => [0x00010000, 3].pack("Nn") + ("\x00".b * 26),
@@ -32,18 +32,21 @@ RSpec.describe "Writer determinism" do
   end
 
   def build_document
-    doc = Pdfrb::Document.new
+    doc = Eikogram::Pdf::Document.new
     page = doc.pages.add
     font = doc.fonts.add(StringIO.new(ttf_data))
     image = doc.images.add(png_path)
     form = doc.create_form_xobject(name: "Stamp", bbox: [0, 0, 50, 50])
     form.canvas.text("H", at: [5, 5], font: font, size: 12)
+    form.finalize!
     form.register_on_page(page)
 
     canvas = page.canvas
     canvas.text("HH H", at: [72, 720], font: font, size: 24)
     canvas.draw_image(image, at: [72, 600], width: 40, height: 40)
-    form.draw_on(canvas, at: [200, 600])
+    # Canvas#draw_image emits `q cm /Name Do Q`, which paints any
+    # XObject by resource name, Form XObjects included.
+    canvas.draw_image(form.name, at: [200, 600], width: 50, height: 50)
     doc
   end
 
@@ -55,17 +58,21 @@ RSpec.describe "Writer determinism" do
 
   def write_optimized(doc)
     io = StringIO.new("".b)
-    Pdfrb::Task::Optimize.call(doc, io: io)
+    Eikogram::Pdf::Task::Optimize.call(doc, io: io)
     io.string
   end
 
   it "writes a plain document identically twice" do
-    expect(write(build_document)).to eq(write(build_document))
+    first = write(build_document)
+    second = write(build_document)
+    expect(second).to eq(first)
   end
 
   it "writes the same Document object identically twice" do
     doc = build_document
-    expect(write(doc)).to eq(write(doc))
+    first = write(doc)
+    second = write(doc)
+    expect(second).to eq(first)
   end
 
   it "writes identically with stream compression" do
@@ -89,21 +96,33 @@ RSpec.describe "Writer determinism" do
   end
 
   it "writes identically through Task::Optimize" do
-    expect(write_optimized(build_document)).to eq(write_optimized(build_document))
+    first = write_optimized(build_document)
+    second = write_optimized(build_document)
+    expect(second).to eq(first)
   end
 
   it "subsets the font in the output being compared" do
-    parsed = Pdfrb.parse(write(build_document))
+    parsed = Eikogram::Pdf.parse(write(build_document))
     subset = parsed.each_indirect_object.find do |o|
-      o.is_a?(Pdfrb::Model::Cos::Stream) && o.value[:Length1]
+      o.is_a?(Eikogram::Pdf::Model::Cos::Stream) && o.value[:Length1]
     end
     expect(subset).not_to be_nil
     expect(subset.decoded_stream.bytesize).to be < ttf_data.bytesize
   end
 
+  it "carries the image and Form XObjects in the output being compared" do
+    parsed = Eikogram::Pdf.parse(write(build_document))
+    subtypes = parsed.each_indirect_of(Eikogram::Pdf::Model::Cos::Stream).map { |o| o.value[:Subtype] }
+    expect(subtypes).to include(:Image, :Form)
+  end
+
+  it "packs object streams in the Task::Optimize output being compared" do
+    expect(write_optimized(build_document)).to match(%r{/Type\s*/ObjStm})
+  end
+
   it "keeps the trailer /ID stable" do
-    a = Pdfrb.parse(write(build_document)).trailer[:ID]
-    b = Pdfrb.parse(write(build_document)).trailer[:ID]
+    a = Eikogram::Pdf.parse(write(build_document)).trailer[:ID]
+    b = Eikogram::Pdf.parse(write(build_document)).trailer[:ID]
     expect(a).to eq(b)
   end
 end
