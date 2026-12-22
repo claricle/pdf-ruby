@@ -10,9 +10,9 @@ RSpec.describe "PDF reader resource limits" do
   end
 
   def parser(source, config = {})
-    Pdfrb::Source::Parser.new(
-      Pdfrb::Source::Tokenizer.new(StringIO.new(source)),
-      config: Pdfrb::Configuration.new(config)
+    Eikogram::Pdf::Source::Parser.new(
+      Eikogram::Pdf::Source::Tokenizer.new(StringIO.new(source)),
+      config: Eikogram::Pdf::Configuration.new(config)
     )
   end
 
@@ -25,7 +25,7 @@ RSpec.describe "PDF reader resource limits" do
     ["[[[[]]]]", "<< /A << /A << /A <<>> >> >> >>"].each do |source|
       it "rejects a container beyond a reduced depth limit: #{source}" do
         expect { parser(source, "parser.max_nesting_depth" => 3).parse_value }
-          .to raise_error(Pdfrb::ParseError::NestingDepthExceeded)
+          .to raise_error(Eikogram::Pdf::ParseError::NestingDepthExceeded)
       end
     end
   end
@@ -39,7 +39,7 @@ RSpec.describe "PDF reader resource limits" do
 
     it "rejects the same declaration in strict mode" do
       expect { parser(source, "source.recover_malformed" => false).parse_indirect_object }
-        .to raise_error(Pdfrb::SyntaxError::StreamLengthExceeded)
+        .to raise_error(Eikogram::Pdf::SyntaxError::StreamLengthExceeded)
     end
   end
 
@@ -50,12 +50,12 @@ RSpec.describe "PDF reader resource limits" do
     end
 
     it "retains only the already-read revision in recovery mode" do
-      expect(Pdfrb.parse(source).revision_count).to eq(1)
+      expect(Eikogram::Pdf.parse(source).revision_count).to eq(1)
     end
 
     it "reports the repeated offset in strict mode" do
-      expect { Pdfrb.parse(source, config: { "source.recover_malformed" => false }) }
-        .to raise_error(Pdfrb::ParseError, /cyclic xref/) { |error|
+      expect { Eikogram::Pdf.parse(source, config: { "source.recover_malformed" => false }) }
+        .to raise_error(Eikogram::Pdf::ParseError, /cyclic xref/) { |error|
           expect(error.source_position).to eq(9)
         }
     end
@@ -64,9 +64,9 @@ RSpec.describe "PDF reader resource limits" do
   describe "aggregate page content limits" do
     let(:content) { "q\nQ\n".b }
     let(:pdf) do
-      document = Pdfrb::Document.new
+      document = Eikogram::Pdf::Document.new
       page = document.pages.add
-      stream = document.add({ Filter: :FlateDecode }, type: Pdfrb::Model::Cos::Stream)
+      stream = document.add({ Filter: :FlateDecode }, type: Eikogram::Pdf::Model::Cos::Stream)
       stream.stream = Zlib::Deflate.deflate(content)
       page.value[:Contents] = [stream.ref, stream.ref, stream.ref]
       output = StringIO.new("".b)
@@ -75,7 +75,7 @@ RSpec.describe "PDF reader resource limits" do
     end
 
     def page_with_limit(limit)
-      Pdfrb.parse(pdf, config: { "filter.max_decoded_bytes" => limit }).pages.first
+      Eikogram::Pdf.parse(pdf, config: { "filter.max_decoded_bytes" => limit }).pages.first
     end
 
     it "preserves repeated streams at the exact page limit" do
@@ -87,7 +87,7 @@ RSpec.describe "PDF reader resource limits" do
       stream = page.document.resolve(page.value[:Contents].first)
       allow(stream).to receive(:decoded_stream).and_call_original
 
-      expect { page.decoded_content }.to raise_error(Pdfrb::FilterError, /page content.*decoded byte limit/i)
+      expect { page.decoded_content }.to raise_error(Eikogram::Pdf::FilterError, /page content.*decoded byte limit/i)
       expect(stream).to have_received(:decoded_stream).twice
     end
   end
@@ -96,14 +96,14 @@ RSpec.describe "PDF reader resource limits" do
     let(:up_row) { { Predictor: 12, Columns: 3 } }
 
     def decoded_page(parms)
-      document = Pdfrb::Document.new
+      document = Eikogram::Pdf::Document.new
       page = document.pages.add
-      stream = document.add({ Filter: :FlateDecode, DecodeParms: parms }, type: Pdfrb::Model::Cos::Stream)
+      stream = document.add({ Filter: :FlateDecode, DecodeParms: parms }, type: Eikogram::Pdf::Model::Cos::Stream)
       stream.stream = Zlib::Deflate.deflate("\x02abc".b)
       page.value[:Contents] = stream.ref
       output = StringIO.new("".b)
       document.write(io: output)
-      Pdfrb.parse(output.string).pages.first.decoded_content
+      Eikogram::Pdf.parse(output.string).pages.first.decoded_content
     end
 
     it "decodes a three-column Up row with default colors and bit depth" do
@@ -113,7 +113,7 @@ RSpec.describe "PDF reader resource limits" do
     [[:Columns, -5], [:Columns, "x"], [:Colors, 0], [:BitsPerComponent, "x"]].each do |key, value|
       it "reports /#{key} #{value.inspect} as a FlateDecode error" do
         parms = up_row.merge(key => value)
-        expect { decoded_page(parms) }.to raise_error(Pdfrb::FilterError, %r{/#{key}}) do |error|
+        expect { decoded_page(parms) }.to raise_error(Eikogram::Pdf::FilterError, %r{/#{key}}) do |error|
           expect(error.filter_name).to eq("FlateDecode")
         end
       end
@@ -126,8 +126,8 @@ RSpec.describe "PDF reader resource limits" do
     let(:encoded) { Zlib::Deflate.deflate(raw) }
 
     def decode(bytes, limit:)
-      document = Pdfrb::Document.new(config: { "filter.max_decoded_bytes" => limit })
-      Pdfrb::Filter::FlateDecode.decoder(bytes, nil, document)
+      document = Eikogram::Pdf::Document.new(config: { "filter.max_decoded_bytes" => limit })
+      Eikogram::Pdf::Filter::FlateDecode.decoder(bytes, nil, document)
     end
 
     it "returns all bytes at the exact limit" do
@@ -136,7 +136,7 @@ RSpec.describe "PDF reader resource limits" do
 
     it "rejects one byte over the limit with filter metadata" do
       expect { decode(encoded, limit: raw.bytesize - 1) }
-        .to raise_error(Pdfrb::FilterError, /decoded byte limit/) { |error|
+        .to raise_error(Eikogram::Pdf::FilterError, /decoded byte limit/) { |error|
           expect(error.filter_name).to eq("FlateDecode")
         }
     end
@@ -150,7 +150,7 @@ RSpec.describe "PDF reader resource limits" do
         original.call
       end
 
-      expect { decode(encoded, limit: 0) }.to raise_error(Pdfrb::FilterError, /decoded byte limit/)
+      expect { decode(encoded, limit: 0) }.to raise_error(Eikogram::Pdf::FilterError, /decoded byte limit/)
       expect(produced).to be < raw.bytesize
       expect(inflater).to be_closed
     ensure
@@ -158,17 +158,17 @@ RSpec.describe "PDF reader resource limits" do
     end
 
     it "applies the document limit through the stream filter pipeline" do
-      document = Pdfrb::Document.new(config: { "filter.max_decoded_bytes" => 1024 })
-      stream = Pdfrb::Model::Cos::Stream.new(
+      document = Eikogram::Pdf::Document.new(config: { "filter.max_decoded_bytes" => 1024 })
+      stream = Eikogram::Pdf::Model::Cos::Stream.new(
         { Filter: :FlateDecode }, stream: encoded, document: document
       )
-      expect { stream.decoded_stream }.to raise_error(Pdfrb::FilterError, /decoded byte limit/)
+      expect { stream.decoded_stream }.to raise_error(Eikogram::Pdf::FilterError, /decoded byte limit/)
     end
 
     it "has a finite default for documentless decoding" do
-      expect(Pdfrb::Configuration::DEFAULTS.fetch("filter.max_decoded_bytes"))
+      expect(Eikogram::Pdf::Configuration::DEFAULTS.fetch("filter.max_decoded_bytes"))
         .to eq(64 * 1024 * 1024)
-      expect(Pdfrb::Filter::FlateDecode.decoder(encoded, nil, nil)).to eq(raw)
+      expect(Eikogram::Pdf::Filter::FlateDecode.decoder(encoded, nil, nil)).to eq(raw)
     end
 
     it "permits an empty stream with a zero limit" do
@@ -177,12 +177,12 @@ RSpec.describe "PDF reader resource limits" do
 
     it "rejects nonempty output with a zero limit" do
       expect { decode(Zlib::Deflate.deflate("a"), limit: 0) }
-        .to raise_error(Pdfrb::FilterError, /decoded byte limit/)
+        .to raise_error(Eikogram::Pdf::FilterError, /decoded byte limit/)
     end
 
     it "keeps a truncated compressed stream a typed failure" do
       expect { decode(encoded.byteslice(0...-2), limit: raw.bytesize) }
-        .to raise_error(Pdfrb::FilterError, /inflate failed/)
+        .to raise_error(Eikogram::Pdf::FilterError, /inflate failed/)
     end
 
     it "ignores bytes after the completed zlib stream as before" do
@@ -192,7 +192,7 @@ RSpec.describe "PDF reader resource limits" do
     [nil, -1, 1.5, "1024"].each do |limit|
       it "rejects an invalid limit #{limit.inspect} as a typed filter error" do
         expect { decode(encoded, limit: limit) }
-          .to raise_error(Pdfrb::FilterError, /non-negative integer/)
+          .to raise_error(Eikogram::Pdf::FilterError, /non-negative integer/)
       end
     end
   end

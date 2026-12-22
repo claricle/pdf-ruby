@@ -17,7 +17,7 @@ does not contain `/FontFile2`. This means:
 
 Testing with `/System/Library/Fonts/Supplemental/Arial.ttf`:
 ```ruby
-doc = Pdfrb::Document.new
+doc = Eikogram::Pdf::Document.new
 doc.fonts.add("/System/Library/Fonts/Supplemental/Arial.ttf")
 # Output PDF has /BaseFont but no /FontFile2
 ```
@@ -59,7 +59,7 @@ When embedding is requested but fails (corrupt font, unsupported
 format), log a warning:
 
 ```ruby
-Pdfrb.logger.warn("Failed to embed font #{name}: #{e.message}")
+Eikogram::Pdf.logger.warn("Failed to embed font #{name}: #{e.message}")
 ```
 
 ### 4. Font subsetting (stretch goal)

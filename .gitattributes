@@ -9,7 +9,7 @@
 *.md eol=lf
 Rakefile eol=lf
 Gemfile eol=lf
-pdfrb.gemspec eol=lf
+eikogram-pdf.gemspec eol=lf
 
 # Test fixtures marked binary so git doesn't try CRLF translation.
 spec/fixtures/**/*.pdf binary
