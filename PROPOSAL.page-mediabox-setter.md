@@ -8,7 +8,7 @@ without accessing the COS dictionary directly.
 ## Motivation
 
 The `idml` gem renders IDML documents with arbitrary page sizes (A4,
-business card, poster, etc.). pdfrb defaults to US Letter (612×792).
+business card, poster, etc.). eikogram-pdf defaults to US Letter (612×792).
 Currently, setting a custom MediaBox requires:
 
 ```ruby
@@ -16,13 +16,13 @@ page = document.pages.add
 page[:"MediaBox"] = [0, 0, width, height]  # COS dict access
 ```
 
-This is fragile — it bypasses pdfrb's model layer and couples the caller
+This is fragile — it bypasses eikogram-pdf's model layer and couples the caller
 to COS internals. A proper setter provides a clean, model-driven API.
 
 ## Proposed API
 
 ```ruby
-class Pdfrb::Model::Type::Page
+class Eikogram::Pdf::Model::Type::Page
   # Set the page's MediaBox.
   # @param box [Array<Numeric>] [llx, lly, urx, ury] in PDF points.
   def media_box=(box)

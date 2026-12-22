@@ -1,11 +1,11 @@
-# Pdfrb Semver Policy
+# Eikogram::Pdf Semver Policy
 
 ## Version Scheme
 
-Pdfrb follows [Semantic Versioning 2.0.0](https://semver.org/).
+Eikogram::Pdf follows [Semantic Versioning 2.0.0](https://semver.org/).
 
 - **MAJOR** (X.0.0): Breaking API changes. Existing code that depends
-  on pdfrb may need updates.
+  on eikogram-pdf may need updates.
 - **MINOR** (0.X.0): New features, backward-compatible. Existing code
   continues to work.
 - **PATCH** (0.0.X): Bug fixes, performance improvements, doc updates.
@@ -36,7 +36,7 @@ The goal is to reach 1.0 once:
 - [ ] Rubocop clean: `bundle exec rubocop`
 - [ ] Coverage maintained or improved: `COVERAGE=1 bundle exec rspec`
 - [ ] CHANGELOG.md updated with all changes
-- [ ] Version bumped in `lib/pdfrb/version.rb`
+- [ ] Version bumped in `lib/eikogram/pdf/version.rb`
 - [ ] Git tag created: `vX.Y.Z`
 - [ ] Gem pushed: `gem build && gem push`
 
@@ -44,17 +44,17 @@ The goal is to reach 1.0 once:
 
 The following are considered **stable** (subject to semver guarantees):
 
-- `Pdfrb::Document` — top-level facade (new, open, write, pages, fonts, etc.)
-- `Pdfrb::Writer` — serialization
-- `Pdfrb::Serializer` — COS-to-bytes
-- `Pdfrb::Canvas` — content-stream drawing
-- `Pdfrb::Compare` — semantic diff
-- `Pdfrb::Conformance` — PDF/A and PDF/UA validators
-- `Pdfrb::DigitalSignature` — signing and verification
-- `Pdfrb::Error` hierarchy
+- `Eikogram::Pdf::Document` — top-level facade (new, open, write, pages, fonts, etc.)
+- `Eikogram::Pdf::Writer` — serialization
+- `Eikogram::Pdf::Serializer` — COS-to-bytes
+- `Eikogram::Pdf::Canvas` — content-stream drawing
+- `Eikogram::Pdf::Compare` — semantic diff
+- `Eikogram::Pdf::Conformance` — PDF/A and PDF/UA validators
+- `Eikogram::Pdf::DigitalSignature` — signing and verification
+- `Eikogram::Pdf::Error` hierarchy
 
 The following are **internal** (may change without notice):
 
-- `Pdfrb::Source::*` — tokenizer/parser internals
-- `Pdfrb::Model::Cos::*` — COS implementation details
-- `Pdfrb::Arlington::*` — predicate evaluation internals
+- `Eikogram::Pdf::Source::*` — tokenizer/parser internals
+- `Eikogram::Pdf::Model::Cos::*` — COS implementation details
+- `Eikogram::Pdf::Arlington::*` — predicate evaluation internals
