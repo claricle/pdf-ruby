@@ -1,4 +1,4 @@
-= Pdfrb
+= Eikogram::Pdf
 
 Pure-Ruby PDF library: a byte-level reader, an Arlington-model-driven
 typed domain model, and a serializer. The PDF object model is sourced
@@ -15,12 +15,12 @@ Two-direction contract:
 * *"API Builder Input => Model"* — `Document` and `Canvas` build a
   typed Model from user intent, which the serializer then writes.
 
-Pdfrb is deliberately scoped to the PDF byte format. Layout concerns
+Eikogram::Pdf is deliberately scoped to the PDF byte format. Layout concerns
 (page templates, flows, line breaking, tables, etc.) live in the
 sibling `arroolio` gem.
 
 Mirrors the layered design of the sibling
-https://github.com/claricle/postscript[postscript] gem (PS/EPS parser
+https://github.com/eikogram/eikogram-postscript-ruby[postscript] gem (PS/EPS parser
 + serializer). Architecture blueprint cross-referenced against
 https://github.com/gettalong/hexapdf[HexaPDF].
 
@@ -28,22 +28,22 @@ https://github.com/gettalong/hexapdf[HexaPDF].
 
 [source,sh]
 ----
-gem install pdfrb
+gem install eikogram-pdf
 ----
 
 == Usage
 
 [source,ruby]
 ----
-require "pdfrb"
+require "eikogram/pdf"
 
 # Read
-doc = Pdfrb.open("input.pdf")
+doc = Eikogram::Pdf.open("input.pdf")
 puts doc.pages.count
-puts Pdfrb::Task::ExtractText.call_single_page(doc.pages.first)
+puts Eikogram::Pdf::Task::ExtractText.call_single_page(doc.pages.first)
 
 # Create
-doc = Pdfrb::Document.new
+doc = Eikogram::Pdf::Document.new
 font = doc.fonts.add("Helvetica")
 page = doc.pages.add
 page.canvas.text("Hello, PDF", at: [72, 720], font: font, size: 24)
@@ -52,8 +52,8 @@ page.canvas.stroke
 doc.write("hello.pdf")
 
 # Merge
-target = Pdfrb.open("base.pdf")
-Pdfrb::Task::Merge.call(target, Pdfrb.open("appendix.pdf"))
+target = Eikogram::Pdf.open("base.pdf")
+Eikogram::Pdf::Task::Merge.call(target, Eikogram::Pdf.open("appendix.pdf"))
 target.write("merged.pdf")
 ----
 
@@ -67,14 +67,14 @@ by the test suite.
 [cols="1,4", options="header"]
 |===
 | Layer | Owns
-| `Pdfrb::Source` | PDF bytes -> tokens -> COS object graph (read direction).
-| `Pdfrb::Model` | Typed PDF domain model: COS scalars + `Type::*` semantics.
-| `Pdfrb::Arlington` | Loads vendored TSVs; evaluates `fn:` predicates. Drives `Model` field definitions.
-| `Pdfrb::Filter` | Stream filter pipeline (FlateDecode, LZWDecode, ...).
-| `Pdfrb::Content` | Content-stream operators + Canvas drawing API.
-| `Pdfrb::Serializer` | Model -> PDF bytes (COS).
-| `Pdfrb::Writer` | Document -> file (xref + trailer assembly).
-| `Pdfrb::Document` | Top-level facade.
+| `Eikogram::Pdf::Source` | PDF bytes -> tokens -> COS object graph (read direction).
+| `Eikogram::Pdf::Model` | Typed PDF domain model: COS scalars + `Type::*` semantics.
+| `Eikogram::Pdf::Arlington` | Loads vendored TSVs; evaluates `fn:` predicates. Drives `Model` field definitions.
+| `Eikogram::Pdf::Filter` | Stream filter pipeline (FlateDecode, LZWDecode, ...).
+| `Eikogram::Pdf::Content` | Content-stream operators + Canvas drawing API.
+| `Eikogram::Pdf::Serializer` | Model -> PDF bytes (COS).
+| `Eikogram::Pdf::Writer` | Document -> file (xref + trailer assembly).
+| `Eikogram::Pdf::Document` | Top-level facade.
 |===
 
 Adding a new PDF type = adding one `Model::Type::*` subclass that
@@ -87,7 +87,7 @@ register. No switch edits (Open/Closed).
 [cols="1,4", options="header"]
 |===
 | Path | Role
-| `~/src/claricle/postscript/` | Sibling gem to mimic for conventions.
+| `~/src/eikogram/eikogram-postscript-ruby/` | Sibling gem to mimic for conventions.
 | `~/src/pdfa/arlington-pdf-model/` | Canonical PDF object model (TSV data).
 | `~/src/external/hexapdf/` | Reference Ruby implementation.
 | `~/src/pdfa/spec-pdf-core/` | AsciiDoc source of ISO 32000-2.

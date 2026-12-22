@@ -2,7 +2,7 @@
 
 ## Summary
 
-`Pdfrb::FontResolver` doesn't search for `.ttc` (TrueType Collection)
+`Eikogram::Pdf::FontResolver` doesn't search for `.ttc` (TrueType Collection)
 files. On macOS, many common fonts (Helvetica, Times New Roman, Courier,
 Arial Unicode) are stored exclusively as `.ttc`. Without `.ttc` support,
 the resolver returns `nil` for these fonts.
@@ -20,7 +20,7 @@ The glob only matches `.ttf` and `.otf` files — `.ttc` is excluded.
 ## Reproduction
 
 ```ruby
-resolver = Pdfrb::FontResolver.new
+resolver = Eikogram::Pdf::FontResolver.new
 resolver.find(family: "Helvetica", style: "Regular")
 # => nil  (should find /System/Library/Fonts/Helvetica.ttc)
 ```
@@ -33,7 +33,7 @@ On macOS:
 
 ## Impact
 
-The `idml` gem cannot use `Pdfrb::FontResolver` on macOS because many
+The `idml` gem cannot use `Eikogram::Pdf::FontResolver` on macOS because many
 fonts are `.ttc` only. It keeps the `Fontisan`-based resolver as a
 fallback.
 
@@ -101,5 +101,5 @@ doc.fonts.add("/path/to/Helvetica.ttc", collection_index: 0)
 ## Priority
 
 High — macOS is a primary development platform for the idml gem.
-Without `.ttc` support, pdfrb's FontResolver is unusable on macOS for
+Without `.ttc` support, eikogram-pdf's FontResolver is unusable on macOS for
 common fonts.

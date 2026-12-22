@@ -2,7 +2,7 @@
 
 ## Summary
 
-Add `Pdfrb::FontResolver` that searches system font directories for
+Add `Eikogram::Pdf::FontResolver` that searches system font directories for
 font files by family name + style. Eliminates the need for external
 font-finding libraries (like `fontisan` in the `idml` gem).
 
@@ -17,13 +17,13 @@ The `idml` gem uses `Fontisan` to:
    "MinionPro-Regular").
 4. Return the file path.
 
-This is ~100 lines of `fontisan`-dependent code. If pdfrb provided font
+This is ~100 lines of `fontisan`-dependent code. If eikogram-pdf provided font
 resolution, the `idml` gem could drop the `fontisan` dependency entirely.
 
 ## Proposed API
 
 ```ruby
-module Pdfrb
+module Eikogram::Pdf
   class FontResolver
     DEFAULT_SEARCH_PATHS = [
       "/System/Library/Fonts",
@@ -60,7 +60,7 @@ end
 
 ## Implementation notes
 
-pdfrb already parses font `name` tables during `Fonts#add`. The resolver
+eikogram-pdf already parses font `name` tables during `Fonts#add`. The resolver
 would:
 
 1. Glob `**/*.{ttf,otf,ttc}` in each search path.
@@ -80,7 +80,7 @@ Platform-specific paths:
 ## Usage example
 
 ```ruby
-resolver = Pdfrb::FontResolver.new
+resolver = Eikogram::Pdf::FontResolver.new
 path = resolver.find(family: "Minion Pro", style: "Regular")
 # => "/Library/Fonts/MinionPro-Regular.otf"
 
@@ -91,6 +91,6 @@ page.canvas.text("Hello", at: [72, 720], font: font, size: 12)
 
 ## Priority
 
-Medium — eliminates the `fontisan` dependency for pdfrb consumers.
+Medium — eliminates the `fontisan` dependency for eikogram-pdf consumers.
 The `idml` gem's entire `FontResolver` + `FontMetrics` classes
-(~300 lines) could be replaced by pdfrb's resolver + measurement.
+(~300 lines) could be replaced by eikogram-pdf's resolver + measurement.

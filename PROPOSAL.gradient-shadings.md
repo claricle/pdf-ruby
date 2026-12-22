@@ -24,7 +24,7 @@ zero banding.
 ## Proposed API
 
 ```ruby
-module Pdfrb
+module Eikogram::Pdf
   class Document
     class Shadings
       # Add an axial (linear) gradient.
@@ -53,7 +53,7 @@ end
 ```
 
 ```ruby
-class Pdfrb::Content::Canvas
+class Eikogram::Pdf::Content::Canvas
   # Fill the current path using a shading pattern.
   # @param name [Symbol] shading resource name from Shadings#add_axial.
   def fill_shading(name)
