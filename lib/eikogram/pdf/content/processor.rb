@@ -82,9 +82,13 @@ module Eikogram
           @graphics_state = @graphics_state.with(**overrides)
         end
 
+        # A font_name override (from Tf) replaces any font an earlier
+        # `gs /Font` set, so only one font is ever in effect.
         def update_text_state(**overrides)
           new_ts = @graphics_state.text_state.with(**overrides)
-          @graphics_state = @graphics_state.with(text_state: new_ts)
+          state_overrides = { text_state: new_ts }
+          state_overrides[:font] = nil if overrides.key?(:font_name)
+          @graphics_state = @graphics_state.with(**state_overrides)
         end
 
         # ---- Text positioning ----
@@ -199,7 +203,8 @@ module Eikogram
           end
         end
 
-        # /Font [font size] sets the font and size in one entry.
+        # /Font [font size] sets the font and size in one entry. It replaces
+        # any font name an earlier Tf set, which named a different font.
         def merge_font(value)
           return unless value.is_a?(Array) && value.length == 2
 
@@ -207,8 +212,8 @@ module Eikogram
           size = plain(value[1])
           return unless font && size.is_a?(Numeric)
 
-          update_graphics_state(font: [font, size].freeze)
-          update_text_state(font_size: size)
+          text_state = @graphics_state.text_state.with(font_name: nil, font_size: size)
+          update_graphics_state(font: [font, size].freeze, text_state: text_state)
         end
 
         def warn_extgstate(name, reason)

@@ -261,3 +261,22 @@ RSpec.describe Eikogram::Pdf::Content::Processor, "#apply_extgstate" do
     expect(processor.warnings.map(&:reason)).to eq([:unreadable])
   end
 end
+
+RSpec.describe Eikogram::Pdf::Content::Processor, "#update_text_state" do
+  let(:courier) { { Type: :Font, BaseFont: :Courier } }
+  let(:processor) { described_class.new(resources: { ExtGState: { A: { Font: [courier, 12] } } }) }
+
+  it "lets a later gs /Font replace the Tf font name and size" do
+    processor.process("/F1 9 Tf /A gs")
+    state = processor.graphics_state
+    expect(state.font).to eq([courier, 12])
+    expect([state.text_state.font_name, state.text_state.font_size]).to eq([nil, 12.0])
+  end
+
+  it "lets a later Tf clear the gs /Font font" do
+    processor.process("/A gs /F1 9 Tf")
+    state = processor.graphics_state
+    expect(state.font).to be_nil
+    expect([state.text_state.font_name, state.text_state.font_size]).to eq([:F1, 9.0])
+  end
+end
