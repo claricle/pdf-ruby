@@ -253,6 +253,20 @@ RSpec.describe "docs/USAGE.md cookbook" do
     expect(result).to be_compliant
   end
 
+  it "ractors (parallel work)" do
+    Eikogram::Pdf.logger = Logger.new($stdout)
+    document = Eikogram::Pdf::Document.new
+    document.pages.add
+    io = StringIO.new("".b)
+    document.write(io: io)
+
+    worker = worker_ractor(io.string) do |src|
+      Eikogram::Pdf.parse(src).pages.size
+    end
+
+    expect(ractor_result(worker)).to eq(1)
+  end
+
   def fixtures_path(name)
     File.expand_path("../../fixtures/pdf-core-examples/AnnexH-Examples/#{name}", __dir__)
   end

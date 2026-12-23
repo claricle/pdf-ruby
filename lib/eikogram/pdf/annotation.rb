@@ -34,6 +34,12 @@ module Eikogram
       autoload :Screen, "eikogram/pdf/annotation/types"
       autoload :Sound, "eikogram/pdf/annotation/types"
 
+      # The subtype registry is CONTEXT: a per-Ractor table seeded from the
+      # published global read-only table (a class-level ivar raises
+      # Ractor::IsolationError in a worker Ractor).
+      REGISTRY_KEY = :annotations
+      private_constant :REGISTRY_KEY
+
       class << self
         def create(subtype, document:, page:, **opts)
           ensure_loaded
@@ -44,11 +50,11 @@ module Eikogram
         end
 
         def registry
-          @registry ||= {}
+          Eikogram::Pdf.context.registry(REGISTRY_KEY)
         end
 
         def register(subtype, klass)
-          registry[subtype] = klass
+          Eikogram::Pdf.context.register(REGISTRY_KEY, subtype, klass)
         end
 
         def [](subtype)
@@ -64,11 +70,11 @@ module Eikogram
         private
 
         def ensure_loaded
-          return if @loaded
+          return if Eikogram::Pdf.context.loaded?(REGISTRY_KEY)
 
           # Trigger the types.rb load which registers all subtypes.
           Eikogram::Pdf::Annotation::Text
-          @loaded = true
+          Eikogram::Pdf.context.mark_loaded(REGISTRY_KEY)
         end
 
         def build_fallback(subtype, document, page, opts)

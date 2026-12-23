@@ -16,12 +16,19 @@ module Eikogram
           # types (keys "0", "1", ...), so keep the definition whole
           # rather than merging per-field metadata.
           def apply_arlington_definition(definition)
-            @arlington_definition = definition
+            Eikogram::Pdf.context.set_arlington_definition(self, definition)
           end
           private :apply_arlington_definition
 
+          # The parsed definition of this array type.
+          #
+          # CONTEXT: the definition holds mutable value objects, so each
+          # Ractor materializes its own copy from the global read-only
+          # declaration (a class-level ivar would raise
+          # Ractor::IsolationError in a worker Ractor).
           def arlington_definition
-            @arlington_definition
+            arlington_materialize
+            Eikogram::Pdf.context.arlington_definition(self)
           end
 
           # FieldDefinition for the element at +index+, per the TSV.

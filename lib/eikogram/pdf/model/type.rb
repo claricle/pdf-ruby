@@ -13,31 +13,38 @@ module Eikogram
       # Adding a new PDF type = adding one subclass that calls
       # `arlington_object "TSVName"`. Open/closed: no switch edits.
       module Type
-        @arlington_registry = {}
+        # The TSV-name registry is CONTEXT: a per-Ractor table seeded from the
+        # published global read-only table (a class-level ivar raises
+        # Ractor::IsolationError in a worker Ractor).
+        REGISTRY_KEY = :arlington_types
+        private_constant :REGISTRY_KEY
 
         class << self
-          attr_reader :arlington_registry
+          # TSV name -> Type subclass, for this Ractor.
+          def arlington_registry
+            Eikogram::Pdf.context.registry(REGISTRY_KEY)
+          end
 
           def register_arlington(name, klass)
-            @arlington_registry[name] = klass
+            Eikogram::Pdf.context.register(REGISTRY_KEY, name, klass)
           end
 
           def lookup(name)
-            @arlington_registry[name]
+            arlington_registry[name]
           end
 
           # Force-load all autoloaded type classes so register_type and
           # register_subtype calls fire. Call this before parsing or
-          # when iterating type_map. Idempotent.
+          # when iterating type_map. Idempotent per Ractor.
           def eager_load!
-            return if @eager_loaded
+            return if Eikogram::Pdf.context.loaded?(REGISTRY_KEY)
 
             constants.each do |c|
               const_get(c)
             rescue NameError
               # Skip autoload targets that don't define a class yet.
             end
-            @eager_loaded = true
+            Eikogram::Pdf.context.mark_loaded(REGISTRY_KEY)
           end
         end
 

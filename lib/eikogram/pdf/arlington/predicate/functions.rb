@@ -8,7 +8,11 @@ module Eikogram
         # under Functions implements one or more predicates and
         # registers them on load via `register`.
         module Functions
-          @registry = {}
+          # The predicate registry is CONTEXT: a per-Ractor table seeded from
+          # the published global read-only table (a class-level ivar raises
+          # Ractor::IsolationError in a worker Ractor).
+          REGISTRY_KEY = :arlington_predicates
+          private_constant :REGISTRY_KEY
 
           autoload :VersionPredicates, "eikogram/pdf/arlington/predicate/functions/version"
           autoload :PresencePredicates, "eikogram/pdf/arlington/predicate/functions/presence"
@@ -19,22 +23,22 @@ module Eikogram
 
           class << self
             def registry
-              eager_load! unless @eager_loaded
-              @registry
+              eager_load! unless Eikogram::Pdf.context.loaded?(REGISTRY_KEY)
+              Eikogram::Pdf.context.registry(REGISTRY_KEY)
             end
 
             def register(name, &block)
-              @registry[name.to_s] = block
+              Eikogram::Pdf.context.register(REGISTRY_KEY, name.to_s, block)
             end
 
             def clear!
-              @registry.clear
+              Eikogram::Pdf.context.clear_registry(REGISTRY_KEY)
             end
 
             # Force-load all function groups so register calls fire.
-            # Idempotent.
+            # Idempotent per Ractor.
             def eager_load!
-              return if @eager_loaded
+              return if Eikogram::Pdf.context.loaded?(REGISTRY_KEY)
 
               constants.each do |c|
                 const_get(c)
@@ -42,7 +46,7 @@ module Eikogram
                 # Skip autoload targets that don't define a class
                 # or whose file doesn't exist yet.
               end
-              @eager_loaded = true
+              Eikogram::Pdf.context.mark_loaded(REGISTRY_KEY)
             end
           end
         end

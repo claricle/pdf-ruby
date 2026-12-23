@@ -14,20 +14,26 @@ module Eikogram
                     Inheritable DefaultValue PossibleValues SpecialCase Link Note].freeze
         private_constant :HEADER
 
-        @cache = {}
+        # The parsed-definition cache is CONTEXT: a per-Ractor memo of
+        # global read-only content (the vendored TSVs). A cache that keeps
+        # growing cannot be shareable, and a class-level ivar raises
+        # Ractor::IsolationError in a worker Ractor.
+        CACHE = :arlington_definitions
+        private_constant :CACHE
 
         class << self
           # Returns the ObjectDefinition for +name+ (e.g. "Catalog"),
           # reading and parsing the TSV the first time, then memoizing.
           def object_definition(name, version: "latest")
             cache_key = [version, name]
-            return @cache[cache_key] if @cache.key?(cache_key)
+            cache = Eikogram::Pdf.context.memo(CACHE)
+            return cache[cache_key] if cache.key?(cache_key)
 
-            @cache[cache_key] = read_and_parse(name, version)
+            cache[cache_key] = read_and_parse(name, version)
           end
 
           def clear_cache!
-            @cache.clear
+            Eikogram::Pdf.context.memo(CACHE).clear
           end
 
           # Enumerate the names of every object defined in +version+

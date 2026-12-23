@@ -8,13 +8,19 @@ module Eikogram
       #
       # OCP: new fit type = subclass + register_as.
       class Fit
+        # The fit-type registry is CONTEXT: a per-Ractor table seeded from the
+        # published global read-only table (a class-level ivar raises
+        # Ractor::IsolationError in a worker Ractor).
+        REGISTRY_KEY = :destination_fits
+        private_constant :REGISTRY_KEY
+
         class << self
           def registry
-            @registry ||= {}
+            Eikogram::Pdf.context.registry(REGISTRY_KEY)
           end
 
           def register(name, klass)
-            registry[name.to_sym] = klass
+            Eikogram::Pdf.context.register(REGISTRY_KEY, name.to_sym, klass)
           end
 
           def [](name)

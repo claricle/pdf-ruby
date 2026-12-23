@@ -50,13 +50,19 @@ module Eikogram
           !@encrypt_dict.nil?
         end
 
+        # The security-handler registry is CONTEXT: a per-Ractor table seeded
+        # from the published global read-only table (a class-level ivar raises
+        # Ractor::IsolationError in a worker Ractor).
+        REGISTRY_KEY = :security_handlers
+        private_constant :REGISTRY_KEY
+
         class << self
           def registry
-            @registry ||= {}
+            Eikogram::Pdf.context.registry(REGISTRY_KEY)
           end
 
           def register(filter_name, klass)
-            registry[filter_name.to_s] = klass
+            Eikogram::Pdf.context.register(REGISTRY_KEY, filter_name.to_s, klass)
           end
 
           def lookup(filter_name)
