@@ -42,7 +42,7 @@ RSpec.describe "Eikogram::Pdf context architecture" do
     end
 
     it "reads the glyph list from a worker Ractor" do
-      glyph = ractor_result(Ractor.new do
+      glyph = ractor_result(worker_ractor do
         Eikogram::Pdf::Font::GlyphList.unicode_for("eacute")
       end)
 
@@ -57,7 +57,7 @@ RSpec.describe "Eikogram::Pdf context architecture" do
     end
 
     it "reads the configuration defaults from a worker Ractor" do
-      depth = ractor_result(Ractor.new do
+      depth = ractor_result(worker_ractor do
         Eikogram::Pdf::Configuration.new["parser.max_nesting_depth"]
       end)
 
@@ -85,7 +85,7 @@ RSpec.describe "Eikogram::Pdf context architecture" do
     end
 
     it "gives a worker Ractor the published operator catalogue" do
-      names = ractor_result(Ractor.new do
+      names = ractor_result(worker_ractor do
         Eikogram::Pdf::Content::Operator.names.size
       end)
 
@@ -94,7 +94,7 @@ RSpec.describe "Eikogram::Pdf context architecture" do
     end
 
     it "gives a worker Ractor the published field sets" do
-      field = ractor_result(Ractor.new do
+      field = ractor_result(worker_ractor do
         Eikogram::Pdf::Model::Type::Catalog.field(:Pages).pdf_name
       end)
 
@@ -102,7 +102,7 @@ RSpec.describe "Eikogram::Pdf context architecture" do
     end
 
     it "gives a worker Ractor the published /Type map" do
-      klass = ractor_result(Ractor.new do
+      klass = ractor_result(worker_ractor do
         Eikogram::Pdf::Model::Cos::Dictionary.lookup_type(:Catalog)
       end)
 
@@ -113,7 +113,7 @@ RSpec.describe "Eikogram::Pdf context architecture" do
   describe "CONTEXT state" do
     it "gives each Ractor its own context" do
       main_id = Eikogram::Pdf.context.object_id
-      worker_id = ractor_result(Ractor.new { Eikogram::Pdf.context.object_id })
+      worker_id = ractor_result(worker_ractor { Eikogram::Pdf.context.object_id })
 
       expect(worker_id).not_to eq(main_id)
     end
@@ -121,7 +121,7 @@ RSpec.describe "Eikogram::Pdf context architecture" do
     it "gives each Ractor its own logger" do
       Eikogram::Pdf.logger = Logger.new($stdout)
 
-      worker_logger = ractor_result(Ractor.new do
+      worker_logger = ractor_result(worker_ractor do
         Eikogram::Pdf.logger.class.name
       end)
 
@@ -135,7 +135,7 @@ RSpec.describe "Eikogram::Pdf context architecture" do
       end.new
 
       Eikogram::Pdf::Layout::TextShaper.implementation = shaper
-      worker_shaper = ractor_result(Ractor.new do
+      worker_shaper = ractor_result(worker_ractor do
         Eikogram::Pdf::Layout::TextShaper.implementation.nil?
       end)
 
@@ -144,7 +144,7 @@ RSpec.describe "Eikogram::Pdf context architecture" do
     end
 
     it "keeps a registry entry registered inside a worker out of the main Ractor" do
-      registered = ractor_result(Ractor.new do
+      registered = ractor_result(worker_ractor do
         Eikogram::Pdf::Destination::Fit.register(:WorkerOnly, Class.new)
         Eikogram::Pdf::Destination::Fit.registry.key?(:WorkerOnly)
       end)
@@ -155,7 +155,7 @@ RSpec.describe "Eikogram::Pdf context architecture" do
 
     it "gives each Ractor its own registry table, seeded from the published one" do
       main_registry = Eikogram::Pdf::Destination::Fit.registry
-      worker_id, worker_keys = ractor_result(Ractor.new do
+      worker_id, worker_keys = ractor_result(worker_ractor do
         registry = Eikogram::Pdf::Destination::Fit.registry
         [registry.object_id, registry.keys]
       end)
@@ -166,7 +166,7 @@ RSpec.describe "Eikogram::Pdf context architecture" do
 
     it "memoizes the Arlington definitions per Ractor" do
       main_definition = Eikogram::Pdf::Arlington::Loader.object_definition("Catalog")
-      worker_definition = ractor_result(Ractor.new do
+      worker_definition = ractor_result(worker_ractor do
         Eikogram::Pdf::Arlington::Loader.object_definition("Catalog").object_id
       end)
 
@@ -185,7 +185,7 @@ RSpec.describe "Eikogram::Pdf context architecture" do
 
   describe "a whole operation inside a worker Ractor" do
     it "parses a document and reads its model" do
-      pages, catalog_type, mediabox = ractor_result(Ractor.new(fixture) do |bytes|
+      pages, catalog_type, mediabox = ractor_result(worker_ractor(fixture) do |bytes|
         document = Eikogram::Pdf.parse(bytes)
         rect = document.pages.first[:MediaBox]
         [document.pages.size, document.catalog[:Type], [rect.llx, rect.lly, rect.urx, rect.ury]]
@@ -198,7 +198,7 @@ RSpec.describe "Eikogram::Pdf context architecture" do
     end
 
     it "round-trips a stream through a filter" do
-      round_tripped = ractor_result(Ractor.new do
+      round_tripped = ractor_result(worker_ractor do
         bytes = Eikogram::Pdf::Filter.apply(
           "stream bytes", filters: [:FlateDecode], parms: [nil],
                           direction: :encode, document: nil
@@ -213,7 +213,7 @@ RSpec.describe "Eikogram::Pdf context architecture" do
     end
 
     it "reads a content stream operator" do
-      operator = ractor_result(Ractor.new do
+      operator = ractor_result(worker_ractor do
         Eikogram::Pdf::Content::Operator["re"].name
       end)
 
@@ -221,7 +221,7 @@ RSpec.describe "Eikogram::Pdf context architecture" do
     end
 
     it "serializes a document" do
-      bytes = ractor_result(Ractor.new(fixture) do |source|
+      bytes = ractor_result(worker_ractor(fixture) do |source|
         io = StringIO.new
         Eikogram::Pdf::Writer.write(Eikogram::Pdf.parse(source), io)
         io.string

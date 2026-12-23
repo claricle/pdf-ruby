@@ -48,6 +48,15 @@ module PdfSpecHelpers
 
     worker.value
   end
+
+  # Spawn a worker Ractor, or skip the example on Windows: a GC triggered in a
+  # worker Ractor hangs the process in rb_ractor_sched_barrier_start while the
+  # main Ractor waits on its port (Ruby bug #21537, still open).
+  def worker_ractor(*, &)
+    skip "Ruby bug #21537: a GC inside a worker Ractor hangs on Windows" if Gem.win_platform?
+
+    Ractor.new(*, &)
+  end
 end
 
 RSpec.configure { |c| c.include PdfSpecHelpers }

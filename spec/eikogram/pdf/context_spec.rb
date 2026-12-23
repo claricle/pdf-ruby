@@ -13,7 +13,7 @@ RSpec.describe Eikogram::Pdf::Context do
 
     it "differs between Ractors" do
       # rubocop:disable-next RSpec/DescribedClass
-      worker_store = ractor_result(Ractor.new { Eikogram::Pdf::Context.store.object_id })
+      worker_store = ractor_result(worker_ractor { Eikogram::Pdf::Context.store.object_id })
 
       expect(worker_store).not_to eq(described_class.store.object_id)
     end

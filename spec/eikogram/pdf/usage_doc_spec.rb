@@ -260,7 +260,7 @@ RSpec.describe "docs/USAGE.md cookbook" do
     io = StringIO.new("".b)
     document.write(io: io)
 
-    worker = Ractor.new(io.string) do |src|
+    worker = worker_ractor(io.string) do |src|
       Eikogram::Pdf.parse(src).pages.size
     end
 
