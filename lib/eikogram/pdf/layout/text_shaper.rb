@@ -15,13 +15,19 @@ module Eikogram
       # cluster so the TextLayouter measures and breaks at cluster
       # boundaries, never inside one.
       module TextShaper
-        @implementation = nil
-
         ShapedRun = Struct.new(:codepoints, :clusters, :advances,
                                :cluster_starts, keyword_init: true)
 
         class << self
-          attr_accessor :implementation
+          # The plugged-in shaper is CONTEXT: a per-Ractor implementation
+          # object is not shareable, so it is never shared across Ractors.
+          def implementation
+            Eikogram::Pdf.context.text_shaper
+          end
+
+          def implementation=(shaper)
+            Eikogram::Pdf.context.text_shaper = shaper
+          end
 
           # Shape +text+ for +font+ at +size+. Returns a ShapedRun.
           #

@@ -17,6 +17,7 @@ module Eikogram
     autoload :ObjectReferenceError, "eikogram/pdf/error"
 
     autoload :Configuration, "eikogram/pdf/configuration"
+    autoload :Context, "eikogram/pdf/context"
     autoload :DataDir, "eikogram/pdf/data_dir"
     autoload :PdfConstants, "eikogram/pdf/pdf_constants"
     autoload :PdfVersion, "eikogram/pdf/pdf_version"
@@ -74,12 +75,22 @@ module Eikogram
       end
     end
 
+    # The CONTEXT: per-Ractor state (logger, registries, memo caches,
+    # per-class field metadata). Ractor-local storage (Ruby 3.4+;
+    # Thread.current[] is the pre-3.4 fallback) — a class-level ivar raises
+    # Ractor::IsolationError in a worker Ractor. See
+    # Eikogram::Pdf::Context for the global-read-only / context split.
+    def self.context
+      store = Context.store
+      store[Context::STORE_KEY] ||= Context.new
+    end
+
     def self.logger
-      @logger ||= Logger.new($stderr, level: Logger::WARN)
+      context.logger
     end
 
     def self.logger=(log)
-      @logger = log
+      context.logger = log
     end
   end
 end
