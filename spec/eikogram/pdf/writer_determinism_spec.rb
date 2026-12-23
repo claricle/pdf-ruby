@@ -5,7 +5,7 @@ require "tmpdir"
 
 RSpec.describe "Writer determinism" do
   def build_document
-    doc = Pdfrb::Document.new
+    doc = Eikogram::Pdf::Document.new
     font = doc.fonts.add("Helvetica")
     2.times do |i|
       doc.pages.add.canvas.tap do |c|
@@ -43,8 +43,8 @@ RSpec.describe "Writer determinism" do
       fixture = File.join(dir, "fixture.pdf")
       build_document.write(fixture)
 
-      first = bytes_of(Pdfrb.open(fixture))
-      second = bytes_of(Pdfrb.open(fixture))
+      first = bytes_of(Eikogram::Pdf.open(fixture))
+      second = bytes_of(Eikogram::Pdf.open(fixture))
       expect(second).to eq(first)
     end
   end
