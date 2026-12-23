@@ -255,9 +255,12 @@ RSpec.describe "docs/USAGE.md cookbook" do
 
   it "ractors (parallel work)" do
     Eikogram::Pdf.logger = Logger.new($stdout)
-    bytes = File.binread(fixtures_path("minimal-pdf-file.pdf"))
+    document = Eikogram::Pdf::Document.new
+    document.pages.add
+    io = StringIO.new("".b)
+    document.write(io: io)
 
-    worker = Ractor.new(bytes) do |src|
+    worker = Ractor.new(io.string) do |src|
       Eikogram::Pdf.parse(src).pages.size
     end
 

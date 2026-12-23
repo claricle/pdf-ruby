@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "spec_helper"
+require_relative "../../support/fuzz_helpers"
 
 # The Context architecture (CONTEXT-ARCHITECTURE.md): every piece of
 # class-level state is either GLOBAL READ-ONLY (built once, deep-frozen,
@@ -9,7 +10,7 @@ require "spec_helper"
 # worker Ractor. A Ractor.new block cannot capture the enclosing example, so
 # every class inside it is fully qualified.
 RSpec.describe "Eikogram::Pdf context architecture" do
-  let(:fixture) { read_fixture("pdf-core-examples", "AnnexH-Examples", "minimal-pdf-file.pdf") }
+  let(:fixture) { FuzzHelpers.pdf_bytes(1) }
 
   # Load the gem in the main Ractor first, exactly as an application does
   # before spawning workers: Ruby 3.4+ can autoload inside a worker Ractor,
@@ -27,7 +28,7 @@ RSpec.describe "Eikogram::Pdf context architecture" do
     Eikogram::Pdf::Destination::Fit.types
     Eikogram::Pdf::Layout::TextShaper.implementation
     Eikogram::Pdf::Document::Fonts.loaders
-    fixture = read_fixture("pdf-core-examples", "AnnexH-Examples", "minimal-pdf-file.pdf")
+    fixture = FuzzHelpers.pdf_bytes(1)
     Eikogram::Pdf::Writer.write(Eikogram::Pdf.parse(fixture), StringIO.new)
   end
 
