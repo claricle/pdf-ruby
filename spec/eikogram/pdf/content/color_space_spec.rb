@@ -5,7 +5,7 @@ require "spec_helper"
 RSpec.describe Eikogram::Pdf::Content::ColorSpace do
   describe "device color spaces" do
     it "registers DeviceGray" do
-      expect(described_class::REGISTRY[:DeviceGray]).to eq(described_class::DeviceGray)
+      expect(described_class.resolve(:DeviceGray)).to eq(described_class::DeviceGray)
       expect(described_class::DeviceGray.components).to eq(1)
     end
 

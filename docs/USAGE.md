@@ -244,6 +244,31 @@ colour space or XObject once. ICC, Separation and DeviceN spaces also fill
 their `base`. Forms report `bbox` and their transparency `group`.
 `page_indices` are zero-based.
 
+## Ractors (parallel work)
+
+Class-level state is split two ways: global read-only content (the Adobe
+Glyph List, the configuration defaults, the published registries) is built
+once, deep-frozen and shared with every Ractor, while anything mutable — the
+logger, the text shaper, registry tables, per-run caches — lives in
+`Eikogram::Pdf.context`, which is per Ractor.
+
+```ruby
+# Configuration set on the main Ractor does not leak into a worker:
+Eikogram::Pdf.logger = Logger.new($stdout)
+
+worker = Ractor.new(bytes) do |src|
+  document = Eikogram::Pdf.parse(src)
+  document.pages.size
+end
+worker.value # => 1
+```
+
+A `Ractor.new` block cannot capture the enclosing scope, so name classes in
+full inside it. Load the gem in the main Ractor before spawning workers:
+Ruby 3.4+ can autoload inside a worker Ractor, earlier rubies raise
+`Ractor::UnsafeError`. On Ruby 3.x the result accessor is `worker.take`;
+`Ractor#value` replaced it in Ruby 4.0.
+
 ## CLI
 
 ```sh

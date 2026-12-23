@@ -19,11 +19,20 @@ module Eikogram
       autoload :JBIG2Decode, "eikogram/pdf/filter/jbig2_decode"
       autoload :BrotliDecode, "eikogram/pdf/filter/brotli_decode"
       autoload :PNGPredictor, "eikogram/pdf/filter/png_predictor"
+
+      # The filter catalogue is CONTEXT: a per-Ractor table seeded from the
+      # published global read-only catalogue (a class-level ivar raises
+      # Ractor::IsolationError in a worker Ractor).
+      REGISTRY_KEY = :filters
+      private_constant :REGISTRY_KEY
+
       class << self
-        def registry; @registry ||= {}; end
+        def registry
+          Eikogram::Pdf.context.registry(REGISTRY_KEY)
+        end
 
         def register(name, klass)
-          registry[name.to_s] = klass
+          Eikogram::Pdf.context.register(REGISTRY_KEY, name.to_s, klass)
         end
 
         def [](name)
@@ -31,16 +40,16 @@ module Eikogram
         end
 
         # Force-load all filter implementations so register_as calls
-        # fire and populate the registry. Idempotent.
+        # fire and populate the registry. Idempotent per Ractor.
         def eager_load!
-          return if @eager_loaded
+          return if Eikogram::Pdf.context.loaded?(REGISTRY_KEY)
 
           constants.each do |c|
             const_get(c)
           rescue NameError
             # Skip autoload targets that don't define a class.
           end
-          @eager_loaded = true
+          Eikogram::Pdf.context.mark_loaded(REGISTRY_KEY)
         end
 
         def apply(bytes, filters:, parms:, direction:, document: nil)

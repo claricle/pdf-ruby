@@ -31,12 +31,22 @@ RSpec.configure do |config|
 end
 
 module PdfSpecHelpers
+  # Ractor#value replaced Ractor#take in Ruby 4.0; CI runs 3.2 through 4.x.
+  RACTOR_TAKE = RUBY_VERSION.split(".").first.to_i < 4
+
   def fixture_path(*segments)
     File.join(__dir__, "fixtures", *segments)
   end
 
   def read_fixture(*segments)
     File.binread(fixture_path(*segments))
+  end
+
+  # The result of a finished worker Ractor, on any supported Ruby.
+  def ractor_result(worker)
+    return worker.take if RACTOR_TAKE
+
+    worker.value
   end
 end
 
