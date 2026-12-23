@@ -169,6 +169,21 @@ RSpec.describe "eikogram-pdf CLI" do
     expect(embedded).to match([/\A[A-Z]{6}\+CliFontTest\z/, "TrueType", "embedded", "truetype", "pages 1"])
   end
 
+  it "diff lists colour space changes" do
+    paths = { "l.pdf" => :DeviceGray, "r.pdf" => :DeviceRGB }.map do |name, space|
+      path = File.join(tmpdir, name)
+      doc = Eikogram::Pdf::Document.new
+      doc.pages.add[:Resources] = { ColorSpace: { Cs0: space } }
+      doc.write(path)
+      path
+    end
+
+    out, status = run_cli("diff", *paths)
+
+    expect(status.success?).to be(false)
+    expect(out).to include("color_space_changes=1", "Colour spaces changed: Cs0")
+  end
+
   it "resources lists colour spaces and XObjects of a parsed document" do
     path = File.join(tmpdir, "resources.pdf")
     doc = Eikogram::Pdf::Document.new
