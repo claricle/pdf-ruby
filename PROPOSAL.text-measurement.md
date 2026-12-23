@@ -10,12 +10,12 @@ centering, and frame-fitting without a separate font metrics library.
 
 The `idml` gem has its own text layout engine (`Idml::TextEngine`) with
 a `FontMetrics` class that reads TTF tables via Fontisan. This is
-necessary because pdfrb doesn't expose text measurement. If pdfrb
+necessary because eikogram-pdf doesn't expose text measurement. If eikogram-pdf
 provided this, the idml gem could:
 
 1. Remove the entire `Idml::TextEngine::FontMetrics` class (~200 lines).
 2. Remove the `Fontisan` dependency.
-3. Use pdfrb's own font data (which it already loads for `encode_text`).
+3. Use eikogram-pdf's own font data (which it already loads for `encode_text`).
 
 ## Proposed API
 
@@ -52,9 +52,9 @@ end
 
 ## Implementation notes
 
-pdfrb already loads AFM (Adobe Font Metrics) data for the 14 standard
+eikogram-pdf already loads AFM (Adobe Font Metrics) data for the 14 standard
 Type1 fonts (`AFM_DIR`). For embedded TrueType fonts, the glyph widths
-are in the font's `hmtx` table, which pdfrb parses during font loading.
+are in the font's `hmtx` table, which eikogram-pdf parses during font loading.
 
 The `measure_text` method would:
 1. For standard fonts: use AFM width data (already loaded).
@@ -88,6 +88,6 @@ lines << line if line.any?
 ## Priority
 
 Medium — the idml gem has a workaround (its own FontMetrics), but
-centralizing measurement in pdfrb reduces duplication and eliminates
+centralizing measurement in eikogram-pdf reduces duplication and eliminates
 the Fontisan dependency for idml consumers who don't need standalone
 font parsing.

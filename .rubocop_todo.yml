@@ -12,39 +12,39 @@
 # SupportedStyles: with_first_argument, with_fixed_indentation
 Layout/ArgumentAlignment:
   Exclude:
-    - 'lib/pdfrb/encryption/aes.rb'
-    - 'lib/pdfrb/filter/lzw_decode.rb'
+    - 'lib/eikogram/pdf/encryption/aes.rb'
+    - 'lib/eikogram/pdf/filter/lzw_decode.rb'
 
 # Offense count: 5
 # This cop supports safe autocorrection (--autocorrect).
 Layout/EmptyLineAfterGuardClause:
   Exclude:
-    - 'lib/pdfrb/document/files.rb'
-    - 'lib/pdfrb/encryption/standard_security_handler.rb'
-    - 'lib/pdfrb/model/cos/fields.rb'
-    - 'lib/pdfrb/source/object_reader.rb'
+    - 'lib/eikogram/pdf/document/files.rb'
+    - 'lib/eikogram/pdf/encryption/standard_security_handler.rb'
+    - 'lib/eikogram/pdf/model/cos/fields.rb'
+    - 'lib/eikogram/pdf/source/object_reader.rb'
 
 # Offense count: 57
 # This cop supports safe autocorrection (--autocorrect).
 # Configuration parameters: EmptyLineBetweenMethodDefs, EmptyLineBetweenClassDefs, EmptyLineBetweenModuleDefs, DefLikeMacros, AllowAdjacentOneLineDefs, NumberOfEmptyLines.
 Layout/EmptyLineBetweenDefs:
   Exclude:
-    - 'lib/pdfrb/content/operators/color.rb'
-    - 'lib/pdfrb/content/operators/general.rb'
-    - 'lib/pdfrb/content/operators/graphics_state_params.rb'
-    - 'lib/pdfrb/content/operators/marked_content.rb'
-    - 'lib/pdfrb/content/operators/painting.rb'
-    - 'lib/pdfrb/content/operators/path.rb'
-    - 'lib/pdfrb/content/operators/text_positioning.rb'
-    - 'lib/pdfrb/content/operators/text_showing.rb'
-    - 'lib/pdfrb/content/operators/text_state.rb'
-    - 'lib/pdfrb/filter/passthrough_filters.rb'
+    - 'lib/eikogram/pdf/content/operators/color.rb'
+    - 'lib/eikogram/pdf/content/operators/general.rb'
+    - 'lib/eikogram/pdf/content/operators/graphics_state_params.rb'
+    - 'lib/eikogram/pdf/content/operators/marked_content.rb'
+    - 'lib/eikogram/pdf/content/operators/painting.rb'
+    - 'lib/eikogram/pdf/content/operators/path.rb'
+    - 'lib/eikogram/pdf/content/operators/text_positioning.rb'
+    - 'lib/eikogram/pdf/content/operators/text_showing.rb'
+    - 'lib/eikogram/pdf/content/operators/text_state.rb'
+    - 'lib/eikogram/pdf/filter/passthrough_filters.rb'
 
 # Offense count: 4
 # This cop supports safe autocorrection (--autocorrect).
 Layout/EmptyLinesAfterModuleInclusion:
   Exclude:
-    - 'lib/pdfrb/filter/passthrough_filters.rb'
+    - 'lib/eikogram/pdf/filter/passthrough_filters.rb'
 
 # Offense count: 1
 # This cop supports safe autocorrection (--autocorrect).
@@ -52,19 +52,19 @@ Layout/EmptyLinesAfterModuleInclusion:
 # SupportedStyles: around, only_before
 Layout/EmptyLinesAroundAccessModifier:
   Exclude:
-    - 'lib/pdfrb/source/helpers.rb'
+    - 'lib/eikogram/pdf/source/helpers.rb'
 
 # Offense count: 6
 # This cop supports safe autocorrection (--autocorrect).
 # Configuration parameters: AllowForAlignment, AllowBeforeTrailingComments, ForceEqualSignAlignment.
 Layout/ExtraSpacing:
   Exclude:
-    - 'lib/pdfrb/arlington/predicate/ast.rb'
-    - 'lib/pdfrb/content/graphic_object/arc.rb'
-    - 'lib/pdfrb/document/images.rb'
-    - 'lib/pdfrb/source/tokenizer.rb'
-    - 'spec/pdfrb/arlington/predicate/predicate_spec.rb'
-    - 'spec/pdfrb/content/end_to_end_drawing_spec.rb'
+    - 'lib/eikogram/pdf/arlington/predicate/ast.rb'
+    - 'lib/eikogram/pdf/content/graphic_object/arc.rb'
+    - 'lib/eikogram/pdf/document/images.rb'
+    - 'lib/eikogram/pdf/source/tokenizer.rb'
+    - 'spec/eikogram/pdf/arlington/predicate/predicate_spec.rb'
+    - 'spec/eikogram/pdf/content/end_to_end_drawing_spec.rb'
 
 # Offense count: 6
 # This cop supports safe autocorrection (--autocorrect).
@@ -81,13 +81,13 @@ Layout/FirstHashElementIndentation:
 # SupportedLastArgumentHashStyles: always_inspect, always_ignore, ignore_implicit, ignore_explicit
 Layout/HashAlignment:
   Exclude:
-    - 'lib/pdfrb/composer.rb'
-    - 'lib/pdfrb/importer.rb'
-    - 'lib/pdfrb/layout/text_box.rb'
-    - 'lib/pdfrb/model/cos/dictionary.rb'
-    - 'lib/pdfrb/source/object_reader.rb'
-    - 'spec/pdfrb/error_spec.rb'
-    - 'spec/pdfrb/filter/filter_spec.rb'
+    - 'lib/eikogram/pdf/composer.rb'
+    - 'lib/eikogram/pdf/importer.rb'
+    - 'lib/eikogram/pdf/layout/text_box.rb'
+    - 'lib/eikogram/pdf/model/cos/dictionary.rb'
+    - 'lib/eikogram/pdf/source/object_reader.rb'
+    - 'spec/eikogram/pdf/error_spec.rb'
+    - 'spec/eikogram/pdf/filter/filter_spec.rb'
 
 # Offense count: 185
 # This cop supports safe autocorrection (--autocorrect).
@@ -102,8 +102,8 @@ Layout/LineLength:
 # SupportedStyles: symmetrical, new_line, same_line
 Layout/MultilineHashBraceLayout:
   Exclude:
-    - 'lib/pdfrb/font/encoding/mac_roman_encoding.rb'
-    - 'lib/pdfrb/font/encoding/win_ansi_encoding.rb'
+    - 'lib/eikogram/pdf/font/encoding/mac_roman_encoding.rb'
+    - 'lib/eikogram/pdf/font/encoding/win_ansi_encoding.rb'
 
 # Offense count: 2
 # This cop supports safe autocorrection (--autocorrect).
@@ -111,7 +111,7 @@ Layout/MultilineHashBraceLayout:
 # SupportedStyles: aligned, indented, indented_relative_to_receiver
 Layout/MultilineMethodCallIndentation:
   Exclude:
-    - 'lib/pdfrb/filter/ascii_hex_decode.rb'
+    - 'lib/eikogram/pdf/filter/ascii_hex_decode.rb'
 
 # Offense count: 4
 # This cop supports safe autocorrection (--autocorrect).
@@ -119,10 +119,10 @@ Layout/MultilineMethodCallIndentation:
 # SupportedStyles: aligned, indented
 Layout/MultilineOperationIndentation:
   Exclude:
-    - 'lib/pdfrb/encryption/security_handler.rb'
-    - 'lib/pdfrb/font/afm_parser.rb'
-    - 'lib/pdfrb/image_loader/jpeg.rb'
-    - 'lib/pdfrb/image_loader/png.rb'
+    - 'lib/eikogram/pdf/encryption/security_handler.rb'
+    - 'lib/eikogram/pdf/font/afm_parser.rb'
+    - 'lib/eikogram/pdf/image_loader/jpeg.rb'
+    - 'lib/eikogram/pdf/image_loader/png.rb'
 
 # Offense count: 1
 # This cop supports safe autocorrection (--autocorrect).
@@ -131,7 +131,7 @@ Layout/MultilineOperationIndentation:
 # SupportedStylesForRationalLiterals: space, no_space
 Layout/SpaceAroundOperators:
   Exclude:
-    - 'lib/pdfrb/content/graphic_object/arc.rb'
+    - 'lib/eikogram/pdf/content/graphic_object/arc.rb'
 
 # Offense count: 2
 # This cop supports safe autocorrection (--autocorrect).
@@ -139,65 +139,65 @@ Layout/SpaceAroundOperators:
 # SupportedStyles: final_newline, final_blank_line
 Layout/TrailingEmptyLines:
   Exclude:
-    - 'lib/pdfrb/model/type/action.rb'
-    - 'lib/pdfrb/model/type/annotation.rb'
+    - 'lib/eikogram/pdf/model/type/action.rb'
+    - 'lib/eikogram/pdf/model/type/annotation.rb'
 
 # Offense count: 50
 # This cop supports safe autocorrection (--autocorrect).
 Lint/AmbiguousOperatorPrecedence:
   Exclude:
-    - 'lib/pdfrb/composer.rb'
-    - 'lib/pdfrb/content/graphic_object/arc.rb'
-    - 'lib/pdfrb/encryption/standard_security_handler.rb'
-    - 'lib/pdfrb/filter/ascii_85_decode.rb'
-    - 'lib/pdfrb/filter/lzw_decode.rb'
-    - 'lib/pdfrb/filter/run_length_decode.rb'
-    - 'lib/pdfrb/font/cmap/writer.rb'
-    - 'lib/pdfrb/font/true_type/file.rb'
-    - 'lib/pdfrb/image_loader/jpeg.rb'
-    - 'lib/pdfrb/image_loader/png.rb'
-    - 'lib/pdfrb/layout/text_box.rb'
-    - 'lib/pdfrb/model/date.rb'
-    - 'lib/pdfrb/model/matrix.rb'
-    - 'lib/pdfrb/source/tokenizer.rb'
-    - 'lib/pdfrb/source/xref_stream_reader.rb'
+    - 'lib/eikogram/pdf/composer.rb'
+    - 'lib/eikogram/pdf/content/graphic_object/arc.rb'
+    - 'lib/eikogram/pdf/encryption/standard_security_handler.rb'
+    - 'lib/eikogram/pdf/filter/ascii_85_decode.rb'
+    - 'lib/eikogram/pdf/filter/lzw_decode.rb'
+    - 'lib/eikogram/pdf/filter/run_length_decode.rb'
+    - 'lib/eikogram/pdf/font/cmap/writer.rb'
+    - 'lib/eikogram/pdf/font/true_type/file.rb'
+    - 'lib/eikogram/pdf/image_loader/jpeg.rb'
+    - 'lib/eikogram/pdf/image_loader/png.rb'
+    - 'lib/eikogram/pdf/layout/text_box.rb'
+    - 'lib/eikogram/pdf/model/date.rb'
+    - 'lib/eikogram/pdf/model/matrix.rb'
+    - 'lib/eikogram/pdf/source/tokenizer.rb'
+    - 'lib/eikogram/pdf/source/xref_stream_reader.rb'
 
 # Offense count: 10
 # This cop supports unsafe autocorrection (--autocorrect-all).
 Lint/BooleanSymbol:
   Exclude:
-    - 'lib/pdfrb/content/parser.rb'
-    - 'lib/pdfrb/source/parser.rb'
-    - 'lib/pdfrb/source/tokenizer.rb'
-    - 'spec/pdfrb/source/tokenizer_spec.rb'
+    - 'lib/eikogram/pdf/content/parser.rb'
+    - 'lib/eikogram/pdf/source/parser.rb'
+    - 'lib/eikogram/pdf/source/tokenizer.rb'
+    - 'spec/eikogram/pdf/source/tokenizer_spec.rb'
 
 # Offense count: 1
 # Configuration parameters: AllowedMethods.
 # AllowedMethods: enums
 Lint/ConstantDefinitionInBlock:
   Exclude:
-    - 'spec/pdfrb/round_trip_spec.rb'
+    - 'spec/eikogram/pdf/round_trip_spec.rb'
 
 # Offense count: 8
 # Configuration parameters: IgnoreLiteralBranches, IgnoreConstantBranches, IgnoreDuplicateElseBranch.
 Lint/DuplicateBranch:
   Exclude:
-    - 'lib/pdfrb/content/parser.rb'
-    - 'lib/pdfrb/filter/flate_decode.rb'
-    - 'lib/pdfrb/image_loader/png.rb'
-    - 'lib/pdfrb/model/cos/dictionary.rb'
-    - 'lib/pdfrb/serializer.rb'
+    - 'lib/eikogram/pdf/content/parser.rb'
+    - 'lib/eikogram/pdf/filter/flate_decode.rb'
+    - 'lib/eikogram/pdf/image_loader/png.rb'
+    - 'lib/eikogram/pdf/model/cos/dictionary.rb'
+    - 'lib/eikogram/pdf/serializer.rb'
 
 # Offense count: 1
 # Configuration parameters: AllowComments.
 Lint/EmptyWhen:
   Exclude:
-    - 'lib/pdfrb/filter/ascii_85_decode.rb'
+    - 'lib/eikogram/pdf/filter/ascii_85_decode.rb'
 
 # Offense count: 2
 Lint/FloatComparison:
   Exclude:
-    - 'lib/pdfrb/model/matrix.rb'
+    - 'lib/eikogram/pdf/model/matrix.rb'
 
 # Offense count: 1
 # This cop supports unsafe autocorrection (--autocorrect-all).
@@ -209,7 +209,7 @@ Lint/NonAtomicFileOperation:
 # This cop supports unsafe autocorrection (--autocorrect-all).
 Lint/RedundantDirGlobSort:
   Exclude:
-    - 'spec/pdfrb/annex_h_examples_spec.rb'
+    - 'spec/eikogram/pdf/annex_h_examples_spec.rb'
 
 # Offense count: 1
 # This cop supports safe autocorrection (--autocorrect).
@@ -220,15 +220,15 @@ Lint/ScriptPermission:
 # Offense count: 2
 Lint/StructNewOverride:
   Exclude:
-    - 'lib/pdfrb/arlington/predicate/ast.rb'
-    - 'lib/pdfrb/task/extract_images.rb'
+    - 'lib/eikogram/pdf/arlington/predicate/ast.rb'
+    - 'lib/eikogram/pdf/task/extract_images.rb'
 
 # Offense count: 1
 # This cop supports safe autocorrection (--autocorrect).
 # Configuration parameters: IgnoreEmptyBlocks, AllowUnusedKeywordArguments.
 Lint/UnusedBlockArgument:
   Exclude:
-    - 'lib/pdfrb/arlington/predicate/functions/presence.rb'
+    - 'lib/eikogram/pdf/arlington/predicate/functions/presence.rb'
 
 # Offense count: 14
 # This cop supports safe autocorrection (--autocorrect).
@@ -236,34 +236,34 @@ Lint/UnusedBlockArgument:
 # NotImplementedExceptions: NotImplementedError
 Lint/UnusedMethodArgument:
   Exclude:
-    - 'lib/pdfrb/composer.rb'
-    - 'lib/pdfrb/digital_signature/verification.rb'
-    - 'lib/pdfrb/encryption/password_verification.rb'
-    - 'lib/pdfrb/filter/flate_decode.rb'
-    - 'lib/pdfrb/filter/passthrough_filters.rb'
-    - 'lib/pdfrb/image_loader/png.rb'
-    - 'lib/pdfrb/source/object_reader.rb'
-    - 'lib/pdfrb/source/parser.rb'
-    - 'lib/pdfrb/source/xref_stream_reader.rb'
-    - 'lib/pdfrb/writer.rb'
+    - 'lib/eikogram/pdf/composer.rb'
+    - 'lib/eikogram/pdf/digital_signature/verification.rb'
+    - 'lib/eikogram/pdf/encryption/password_verification.rb'
+    - 'lib/eikogram/pdf/filter/flate_decode.rb'
+    - 'lib/eikogram/pdf/filter/passthrough_filters.rb'
+    - 'lib/eikogram/pdf/image_loader/png.rb'
+    - 'lib/eikogram/pdf/source/object_reader.rb'
+    - 'lib/eikogram/pdf/source/parser.rb'
+    - 'lib/eikogram/pdf/source/xref_stream_reader.rb'
+    - 'lib/eikogram/pdf/writer.rb'
 
 # Offense count: 7
 # This cop supports safe autocorrection (--autocorrect).
 Lint/UselessAssignment:
   Exclude:
-    - 'lib/pdfrb/font/true_type/file.rb'
-    - 'lib/pdfrb/font_loader/true_type.rb'
-    - 'lib/pdfrb/image_loader/png.rb'
-    - 'lib/pdfrb/source/object_reader.rb'
-    - 'spec/pdfrb/annex_h_examples_spec.rb'
-    - 'spec/pdfrb/document/facade_spec.rb'
-    - 'spec/pdfrb/round_trip_spec.rb'
+    - 'lib/eikogram/pdf/font/true_type/file.rb'
+    - 'lib/eikogram/pdf/font_loader/true_type.rb'
+    - 'lib/eikogram/pdf/image_loader/png.rb'
+    - 'lib/eikogram/pdf/source/object_reader.rb'
+    - 'spec/eikogram/pdf/annex_h_examples_spec.rb'
+    - 'spec/eikogram/pdf/document/facade_spec.rb'
+    - 'spec/eikogram/pdf/round_trip_spec.rb'
 
 # Offense count: 1
 # This cop supports safe autocorrection (--autocorrect).
 Lint/UselessNumericOperation:
   Exclude:
-    - 'lib/pdfrb/source/xref_table_reader.rb'
+    - 'lib/eikogram/pdf/source/xref_table_reader.rb'
 
 # Offense count: 93
 # Configuration parameters: AllowedMethods, AllowedPatterns, CountRepeatedAttributes, Max.
@@ -305,7 +305,7 @@ Metrics/PerceivedComplexity:
 # Offense count: 1
 Naming/ConstantName:
   Exclude:
-    - 'lib/pdfrb/model/cos/fields.rb'
+    - 'lib/eikogram/pdf/model/cos/fields.rb'
 
 # Offense count: 157
 # Configuration parameters: MinNameLength, AllowNamesEndingInNumbers, AllowedNames, ForbiddenNames.
@@ -319,7 +319,7 @@ Naming/MethodParameterName:
 # WaywardPredicates: infinite?, nonzero?
 Naming/PredicateMethod:
   Exclude:
-    - 'lib/pdfrb/encryption/password_verification.rb'
+    - 'lib/eikogram/pdf/encryption/password_verification.rb'
 
 # Offense count: 1
 # Configuration parameters: EnforcedStyle, CheckMethodNames, CheckSymbols, AllowedIdentifiers, AllowedPatterns.
@@ -327,98 +327,98 @@ Naming/PredicateMethod:
 # AllowedIdentifiers: TLS1_1, TLS1_2, capture3, iso8601, rfc1123_date, rfc822, rfc2822, rfc3339, x86_64
 Naming/VariableNumber:
   Exclude:
-    - 'spec/pdfrb/model/cos/name_encoding_spec.rb'
+    - 'spec/eikogram/pdf/model/cos/name_encoding_spec.rb'
 
 # Offense count: 7
 # This cop supports safe autocorrection (--autocorrect).
 Performance/BlockGivenWithExplicitBlock:
   Exclude:
-    - 'lib/pdfrb/content/canvas.rb'
-    - 'lib/pdfrb/document/fonts.rb'
-    - 'lib/pdfrb/document/images.rb'
-    - 'lib/pdfrb/document/pages.rb'
-    - 'lib/pdfrb/model/type/page_tree_node.rb'
+    - 'lib/eikogram/pdf/content/canvas.rb'
+    - 'lib/eikogram/pdf/document/fonts.rb'
+    - 'lib/eikogram/pdf/document/images.rb'
+    - 'lib/eikogram/pdf/document/pages.rb'
+    - 'lib/eikogram/pdf/model/type/page_tree_node.rb'
 
 # Offense count: 4
 # Configuration parameters: MinSize.
 Performance/CollectionLiteralInLoop:
   Exclude:
-    - 'lib/pdfrb/arlington/predicate/parser.rb'
-    - 'lib/pdfrb/filter/ascii_85_decode.rb'
-    - 'lib/pdfrb/writer.rb'
+    - 'lib/eikogram/pdf/arlington/predicate/parser.rb'
+    - 'lib/eikogram/pdf/filter/ascii_85_decode.rb'
+    - 'lib/eikogram/pdf/writer.rb'
 
 # Offense count: 2
 # This cop supports unsafe autocorrection (--autocorrect-all).
 # Configuration parameters: SafeMultiline.
 Performance/DeletePrefix:
   Exclude:
-    - 'lib/pdfrb/font/cmap/parser.rb'
+    - 'lib/eikogram/pdf/font/cmap/parser.rb'
 
 # Offense count: 3
 # This cop supports unsafe autocorrection (--autocorrect-all).
 # Configuration parameters: SafeMultiline.
 Performance/DeleteSuffix:
   Exclude:
-    - 'lib/pdfrb/arlington/loader.rb'
-    - 'lib/pdfrb/font/cmap/parser.rb'
+    - 'lib/eikogram/pdf/arlington/loader.rb'
+    - 'lib/eikogram/pdf/font/cmap/parser.rb'
 
 # Offense count: 1
 Performance/FixedSize:
   Exclude:
-    - 'lib/pdfrb/source/trailer_reader.rb'
+    - 'lib/eikogram/pdf/source/trailer_reader.rb'
 
 # Offense count: 1
 # This cop supports unsafe autocorrection (--autocorrect-all).
 Performance/MapCompact:
   Exclude:
-    - 'lib/pdfrb/model/cos/fields.rb'
+    - 'lib/eikogram/pdf/model/cos/fields.rb'
 
 # Offense count: 1
 # This cop supports unsafe autocorrection (--autocorrect-all).
 Performance/RangeInclude:
   Exclude:
-    - 'lib/pdfrb/image_loader/jpeg.rb'
+    - 'lib/eikogram/pdf/image_loader/jpeg.rb'
 
 # Offense count: 1
 # This cop supports unsafe autocorrection (--autocorrect-all).
 # Configuration parameters: AllowRegexpMatch.
 Performance/RedundantEqualityComparisonBlock:
   Exclude:
-    - 'spec/pdfrb/document/facade_spec.rb'
+    - 'spec/eikogram/pdf/document/facade_spec.rb'
 
 # Offense count: 5
 # This cop supports safe autocorrection (--autocorrect).
 Performance/RegexpMatch:
   Exclude:
-    - 'lib/pdfrb/arlington/predicate/lexer.rb'
-    - 'lib/pdfrb/font/cmap/parser.rb'
+    - 'lib/eikogram/pdf/arlington/predicate/lexer.rb'
+    - 'lib/eikogram/pdf/font/cmap/parser.rb'
 
 # Offense count: 1
 # This cop supports unsafe autocorrection (--autocorrect-all).
 RSpec/BeEq:
   Exclude:
-    - 'spec/pdfrb/arlington/loader_spec.rb'
+    - 'spec/eikogram/pdf/arlington/loader_spec.rb'
 
 # Offense count: 3
 RSpec/BeforeAfterAll:
   Exclude:
-    - 'spec/pdfrb/conformance_spec.rb'
+    - 'spec/eikogram/pdf/conformance_spec.rb'
 
 # Offense count: 16
 # Configuration parameters: IgnoredMetadata.
 RSpec/DescribeClass:
   Exclude:
-    - 'spec/pdfrb/annex_h_examples_spec.rb'
-    - 'spec/pdfrb/cli_spec.rb'
-    - 'spec/pdfrb/conformance_spec.rb'
-    - 'spec/pdfrb/content/end_to_end_drawing_spec.rb'
-    - 'spec/pdfrb/content/graphic_objects_spec.rb'
-    - 'spec/pdfrb/content/operators_spec.rb'
-    - 'spec/pdfrb/document/hello_world_spec.rb'
-    - 'spec/pdfrb/document_reading_spec.rb'
-    - 'spec/pdfrb/model/type/types_spec.rb'
-    - 'spec/pdfrb/round_trip_spec.rb'
-    - 'spec/pdfrb/writer_spec.rb'
+    - 'spec/eikogram/pdf/annex_h_examples_spec.rb'
+    - 'spec/eikogram/pdf/cli_spec.rb'
+    - 'spec/eikogram/pdf/conformance_spec.rb'
+    - 'spec/eikogram/pdf/content/end_to_end_drawing_spec.rb'
+    - 'spec/eikogram/pdf/content/graphic_objects_spec.rb'
+    - 'spec/eikogram/pdf/content/operators_spec.rb'
+    - 'spec/eikogram/pdf/document/hello_world_spec.rb'
+    - 'spec/eikogram/pdf/document_reading_spec.rb'
+    - 'spec/eikogram/pdf/model/type/types_spec.rb'
+    - 'spec/eikogram/pdf/round_trip_spec.rb'
+    - 'spec/eikogram/pdf/writer_spec.rb'
 
 # Offense count: 16
 # This cop supports unsafe autocorrection (--autocorrect-all).
@@ -426,7 +426,7 @@ RSpec/DescribeClass:
 # SupportedStyles: described_class, explicit
 RSpec/DescribedClass:
   Exclude:
-    - 'spec/pdfrb/error_spec.rb'
+    - 'spec/eikogram/pdf/error_spec.rb'
 
 # Offense count: 44
 # Configuration parameters: CountAsOne.
@@ -436,20 +436,20 @@ RSpec/ExampleLength:
 # Offense count: 3
 RSpec/IdenticalEqualityAssertion:
   Exclude:
-    - 'spec/pdfrb/arlington/pdf_version_spec.rb'
-    - 'spec/pdfrb/model/object_spec.rb'
-    - 'spec/pdfrb/model/reference_spec.rb'
+    - 'spec/eikogram/pdf/arlington/pdf_version_spec.rb'
+    - 'spec/eikogram/pdf/model/object_spec.rb'
+    - 'spec/eikogram/pdf/model/reference_spec.rb'
 
 # Offense count: 1
 RSpec/LeakyConstantDeclaration:
   Exclude:
-    - 'spec/pdfrb/round_trip_spec.rb'
+    - 'spec/eikogram/pdf/round_trip_spec.rb'
 
 # Offense count: 3
 RSpec/LeakyLocalVariable:
   Exclude:
-    - 'spec/pdfrb/annex_h_examples_spec.rb'
-    - 'spec/pdfrb/conformance_spec.rb'
+    - 'spec/eikogram/pdf/annex_h_examples_spec.rb'
+    - 'spec/eikogram/pdf/conformance_spec.rb'
 
 # Offense count: 17
 RSpec/MultipleDescribes:
@@ -464,13 +464,13 @@ RSpec/MultipleExpectations:
 # SupportedInflectors: default, active_support
 RSpec/SpecFilePathFormat:
   Exclude:
-    - 'spec/pdfrb/model/cos/fields_spec.rb'
+    - 'spec/eikogram/pdf/model/cos/fields_spec.rb'
 
 # Offense count: 2
 # This cop supports unsafe autocorrection (--autocorrect-all).
 Style/BitwisePredicate:
   Exclude:
-    - 'lib/pdfrb/arlington/predicate/functions/arithmetic.rb'
+    - 'lib/eikogram/pdf/arlington/predicate/functions/arithmetic.rb'
 
 # Offense count: 5
 # This cop supports safe autocorrection (--autocorrect).
@@ -481,11 +481,11 @@ Style/BitwisePredicate:
 # AllowedMethods: lambda, proc, it
 Style/BlockDelimiters:
   Exclude:
-    - 'spec/pdfrb/arlington/loader_spec.rb'
-    - 'spec/pdfrb/filter/filter_spec.rb'
-    - 'spec/pdfrb/image_loader/loaders_spec.rb'
-    - 'spec/pdfrb/source/linearization_and_incremental_spec.rb'
-    - 'spec/pdfrb/task/tasks_spec.rb'
+    - 'spec/eikogram/pdf/arlington/loader_spec.rb'
+    - 'spec/eikogram/pdf/filter/filter_spec.rb'
+    - 'spec/eikogram/pdf/image_loader/loaders_spec.rb'
+    - 'spec/eikogram/pdf/source/linearization_and_incremental_spec.rb'
+    - 'spec/eikogram/pdf/task/tasks_spec.rb'
 
 # Offense count: 1
 # This cop supports unsafe autocorrection (--autocorrect-all).
@@ -493,14 +493,14 @@ Style/BlockDelimiters:
 # AllowedMethods: ==, equal?, eql?
 Style/ClassEqualityComparison:
   Exclude:
-    - 'lib/pdfrb/model/cos/fields.rb'
+    - 'lib/eikogram/pdf/model/cos/fields.rb'
 
 # Offense count: 2
 # This cop supports unsafe autocorrection (--autocorrect-all).
 Style/ComparableBetween:
   Exclude:
-    - 'lib/pdfrb/encryption/standard_security_handler.rb'
-    - 'lib/pdfrb/layout/frame.rb'
+    - 'lib/eikogram/pdf/encryption/standard_security_handler.rb'
+    - 'lib/eikogram/pdf/layout/frame.rb'
 
 # Offense count: 3
 # This cop supports safe autocorrection (--autocorrect).
@@ -508,9 +508,9 @@ Style/ComparableBetween:
 # SupportedStyles: assign_to_condition, assign_inside_condition
 Style/ConditionalAssignment:
   Exclude:
-    - 'lib/pdfrb/arlington/predicate/lexer.rb'
-    - 'lib/pdfrb/model/cos/stream.rb'
-    - 'lib/pdfrb/writer.rb'
+    - 'lib/eikogram/pdf/arlington/predicate/lexer.rb'
+    - 'lib/eikogram/pdf/model/cos/stream.rb'
+    - 'lib/eikogram/pdf/writer.rb'
 
 # Offense count: 2
 # This cop supports safe autocorrection (--autocorrect).
@@ -518,16 +518,16 @@ Style/ConditionalAssignment:
 # SupportedStyles: empty, nil, both
 Style/EmptyElse:
   Exclude:
-    - 'lib/pdfrb/content/parser.rb'
-    - 'lib/pdfrb/source/object_reader.rb'
+    - 'lib/eikogram/pdf/content/parser.rb'
+    - 'lib/eikogram/pdf/source/object_reader.rb'
 
 # Offense count: 5
 # This cop supports safe autocorrection (--autocorrect).
 Style/ExplicitBlockArgument:
   Exclude:
-    - 'lib/pdfrb/model/cos/dictionary.rb'
-    - 'lib/pdfrb/writer.rb'
-    - 'spec/pdfrb/source/tokenizer_spec.rb'
+    - 'lib/eikogram/pdf/model/cos/dictionary.rb'
+    - 'lib/eikogram/pdf/writer.rb'
+    - 'spec/eikogram/pdf/source/tokenizer_spec.rb'
 
 # Offense count: 1
 # This cop supports safe autocorrection (--autocorrect).
@@ -542,7 +542,7 @@ Style/FetchEnvVar:
 # SupportedStyles: left_coerce, right_coerce, single_coerce, fdiv
 Style/FloatDivision:
   Exclude:
-    - 'lib/pdfrb/arlington/predicate/evaluator.rb'
+    - 'lib/eikogram/pdf/arlington/predicate/evaluator.rb'
 
 # Offense count: 13
 # This cop supports safe autocorrection (--autocorrect).
@@ -555,35 +555,35 @@ Style/FormatStringToken:
 # This cop supports safe autocorrection (--autocorrect).
 Style/KeywordArgumentsMerging:
   Exclude:
-    - 'lib/pdfrb/content/graphics_state.rb'
-    - 'lib/pdfrb/layout/style.rb'
+    - 'lib/eikogram/pdf/content/graphics_state.rb'
+    - 'lib/eikogram/pdf/layout/style.rb'
 
 # Offense count: 1
 # This cop supports safe autocorrection (--autocorrect).
 Style/KeywordParametersOrder:
   Exclude:
-    - 'spec/pdfrb/cli_spec.rb'
+    - 'spec/eikogram/pdf/cli_spec.rb'
 
 # Offense count: 1
 # This cop supports safe autocorrection (--autocorrect).
 Style/MultilineIfModifier:
   Exclude:
-    - 'lib/pdfrb/source/object_reader.rb'
+    - 'lib/eikogram/pdf/source/object_reader.rb'
 
 # Offense count: 12
 # This cop supports safe autocorrection (--autocorrect).
 Style/MultilineTernaryOperator:
   Exclude:
-    - 'lib/pdfrb/conformance/pdf_a.rb'
-    - 'lib/pdfrb/content/canvas.rb'
-    - 'lib/pdfrb/document/fonts.rb'
-    - 'lib/pdfrb/document/pages.rb'
-    - 'lib/pdfrb/encryption/security_handler.rb'
-    - 'lib/pdfrb/encryption/standard_security_handler.rb'
-    - 'lib/pdfrb/model/type/page.rb'
-    - 'lib/pdfrb/model/type/page_tree_node.rb'
-    - 'lib/pdfrb/task/extract_images.rb'
-    - 'lib/pdfrb/writer.rb'
+    - 'lib/eikogram/pdf/conformance/pdf_a.rb'
+    - 'lib/eikogram/pdf/content/canvas.rb'
+    - 'lib/eikogram/pdf/document/fonts.rb'
+    - 'lib/eikogram/pdf/document/pages.rb'
+    - 'lib/eikogram/pdf/encryption/security_handler.rb'
+    - 'lib/eikogram/pdf/encryption/standard_security_handler.rb'
+    - 'lib/eikogram/pdf/model/type/page.rb'
+    - 'lib/eikogram/pdf/model/type/page_tree_node.rb'
+    - 'lib/eikogram/pdf/task/extract_images.rb'
+    - 'lib/eikogram/pdf/writer.rb'
 
 # Offense count: 1
 # This cop supports unsafe autocorrection (--autocorrect-all).
@@ -591,14 +591,14 @@ Style/MultilineTernaryOperator:
 # SupportedStyles: literals, strict
 Style/MutableConstant:
   Exclude:
-    - 'lib/pdfrb/model/cos/dictionary.rb'
+    - 'lib/eikogram/pdf/model/cos/dictionary.rb'
 
 # Offense count: 1
 # This cop supports safe autocorrection (--autocorrect).
 # Configuration parameters: IncludeSemanticChanges.
 Style/NonNilCheck:
   Exclude:
-    - 'lib/pdfrb/model/cos/string_encoding.rb'
+    - 'lib/eikogram/pdf/model/cos/string_encoding.rb'
 
 # Offense count: 2
 # This cop supports unsafe autocorrection (--autocorrect-all).
@@ -606,26 +606,26 @@ Style/NonNilCheck:
 # SupportedStyles: predicate, comparison
 Style/NumericPredicate:
   Exclude:
-    - 'lib/pdfrb/image_loader.rb'
-    - 'lib/pdfrb/model/object.rb'
+    - 'lib/eikogram/pdf/image_loader.rb'
+    - 'lib/eikogram/pdf/model/object.rb'
 
 # Offense count: 1
 # Configuration parameters: AllowedClasses.
 Style/OneClassPerFile:
   Exclude:
-    - 'lib/pdfrb/composer.rb'
+    - 'lib/eikogram/pdf/composer.rb'
 
 # Offense count: 1
 # This cop supports safe autocorrection (--autocorrect).
 Style/ParallelAssignment:
   Exclude:
-    - 'lib/pdfrb/content/canvas.rb'
+    - 'lib/eikogram/pdf/content/canvas.rb'
 
 # Offense count: 1
 # This cop supports unsafe autocorrection (--autocorrect-all).
 Style/PredicateWithKind:
   Exclude:
-    - 'spec/pdfrb/document/facade_spec.rb'
+    - 'spec/eikogram/pdf/document/facade_spec.rb'
 
 # Offense count: 1
 # This cop supports safe autocorrection (--autocorrect).
@@ -633,33 +633,33 @@ Style/PredicateWithKind:
 # SupportedStyles: same_as_string_literals, single_quotes, double_quotes
 Style/QuotedSymbols:
   Exclude:
-    - 'spec/pdfrb/model/cos/name_encoding_spec.rb'
+    - 'spec/eikogram/pdf/model/cos/name_encoding_spec.rb'
 
 # Offense count: 1
 # This cop supports unsafe autocorrection (--autocorrect-all).
 Style/ReduceToHash:
   Exclude:
-    - 'lib/pdfrb/filter/ascii_hex_decode.rb'
+    - 'lib/eikogram/pdf/filter/ascii_hex_decode.rb'
 
 # Offense count: 1
 # This cop supports unsafe autocorrection (--autocorrect-all).
 # Configuration parameters: Methods.
 Style/RedundantArgument:
   Exclude:
-    - 'lib/pdfrb/arlington/loader.rb'
+    - 'lib/eikogram/pdf/arlington/loader.rb'
 
 # Offense count: 2
 # This cop supports safe autocorrection (--autocorrect).
 Style/RedundantAssignment:
   Exclude:
-    - 'lib/pdfrb/digital_signature/signing.rb'
-    - 'lib/pdfrb/image_loader/pdf.rb'
+    - 'lib/eikogram/pdf/digital_signature/signing.rb'
+    - 'lib/eikogram/pdf/image_loader/pdf.rb'
 
 # Offense count: 1
 # This cop supports safe autocorrection (--autocorrect).
 Style/RedundantBegin:
   Exclude:
-    - 'lib/pdfrb/writer.rb'
+    - 'lib/eikogram/pdf/writer.rb'
 
 # Offense count: 1
 # This cop supports safe autocorrection (--autocorrect).
@@ -667,83 +667,83 @@ Style/RedundantBegin:
 # AllowedMethods: infinite?, nonzero?
 Style/RedundantCondition:
   Exclude:
-    - 'lib/pdfrb/arlington/predicate/functions/presence.rb'
+    - 'lib/eikogram/pdf/arlington/predicate/functions/presence.rb'
 
 # Offense count: 1
 # This cop supports safe autocorrection (--autocorrect).
 Style/RedundantConstantBase:
   Exclude:
-    - 'spec/pdfrb/round_trip_spec.rb'
+    - 'spec/eikogram/pdf/round_trip_spec.rb'
 
 # Offense count: 2
 # This cop supports unsafe autocorrection (--autocorrect-all).
 Style/RedundantEach:
   Exclude:
-    - 'lib/pdfrb/font/encoding/pdf_doc_encoding.rb'
-    - 'lib/pdfrb/model/cos/string_encoding.rb'
+    - 'lib/eikogram/pdf/font/encoding/pdf_doc_encoding.rb'
+    - 'lib/eikogram/pdf/model/cos/string_encoding.rb'
 
 # Offense count: 2
 # This cop supports unsafe autocorrection (--autocorrect-all).
 Style/RedundantFormat:
   Exclude:
-    - 'lib/pdfrb/writer.rb'
+    - 'lib/eikogram/pdf/writer.rb'
 
 # Offense count: 6
 # This cop supports safe autocorrection (--autocorrect).
 Style/RedundantFreeze:
   Exclude:
-    - 'lib/pdfrb/content/graphic_object/arc.rb'
-    - 'lib/pdfrb/content/graphic_object/rectangle.rb'
-    - 'lib/pdfrb/model/date.rb'
-    - 'lib/pdfrb/source/recovery.rb'
-    - 'lib/pdfrb/source/xref_table_reader.rb'
+    - 'lib/eikogram/pdf/content/graphic_object/arc.rb'
+    - 'lib/eikogram/pdf/content/graphic_object/rectangle.rb'
+    - 'lib/eikogram/pdf/model/date.rb'
+    - 'lib/eikogram/pdf/source/recovery.rb'
+    - 'lib/eikogram/pdf/source/xref_table_reader.rb'
 
 # Offense count: 1
 # This cop supports safe autocorrection (--autocorrect).
 Style/RedundantInterpolationUnfreeze:
   Exclude:
-    - 'lib/pdfrb/content/operator.rb'
+    - 'lib/eikogram/pdf/content/operator.rb'
 
 # Offense count: 4
 # This cop supports safe autocorrection (--autocorrect).
 Style/RedundantParentheses:
   Exclude:
-    - 'lib/pdfrb/model/cos/fields.rb'
-    - 'lib/pdfrb/source/tokenizer.rb'
+    - 'lib/eikogram/pdf/model/cos/fields.rb'
+    - 'lib/eikogram/pdf/source/tokenizer.rb'
 
 # Offense count: 7
 # This cop supports safe autocorrection (--autocorrect).
 Style/RedundantRegexpArgument:
   Exclude:
-    - 'spec/pdfrb/content/graphic_objects_spec.rb'
-    - 'spec/pdfrb/source/linearization_and_incremental_spec.rb'
+    - 'spec/eikogram/pdf/content/graphic_objects_spec.rb'
+    - 'spec/eikogram/pdf/source/linearization_and_incremental_spec.rb'
 
 # Offense count: 1
 # This cop supports safe autocorrection (--autocorrect).
 Style/RedundantRegexpEscape:
   Exclude:
-    - 'lib/pdfrb/arlington/predicate/lexer.rb'
+    - 'lib/eikogram/pdf/arlington/predicate/lexer.rb'
 
 # Offense count: 1
 # This cop supports safe autocorrection (--autocorrect).
 Style/RedundantSelf:
   Exclude:
-    - 'lib/pdfrb/content/operator.rb'
+    - 'lib/eikogram/pdf/content/operator.rb'
 
 # Offense count: 2
 # This cop supports safe autocorrection (--autocorrect).
 Style/RedundantStringEscape:
   Exclude:
-    - 'spec/pdfrb/filter/more_filters_spec.rb'
+    - 'spec/eikogram/pdf/filter/more_filters_spec.rb'
 
 # Offense count: 4
 # This cop supports safe autocorrection (--autocorrect).
 Style/RescueModifier:
   Exclude:
-    - 'lib/pdfrb/composer.rb'
-    - 'lib/pdfrb/document.rb'
-    - 'lib/pdfrb/model/cos/fields.rb'
-    - 'lib/pdfrb/source/parser.rb'
+    - 'lib/eikogram/pdf/composer.rb'
+    - 'lib/eikogram/pdf/document.rb'
+    - 'lib/eikogram/pdf/model/cos/fields.rb'
+    - 'lib/eikogram/pdf/source/parser.rb'
 
 # Offense count: 4
 # This cop supports unsafe autocorrection (--autocorrect-all).
@@ -751,32 +751,32 @@ Style/RescueModifier:
 # AllowedMethods: present?, blank?, presence, try, try!
 Style/SafeNavigation:
   Exclude:
-    - 'lib/pdfrb/encryption/aes.rb'
-    - 'lib/pdfrb/filter/flate_decode.rb'
-    - 'lib/pdfrb/filter/lzw_decode.rb'
-    - 'lib/pdfrb/writer.rb'
+    - 'lib/eikogram/pdf/encryption/aes.rb'
+    - 'lib/eikogram/pdf/filter/flate_decode.rb'
+    - 'lib/eikogram/pdf/filter/lzw_decode.rb'
+    - 'lib/eikogram/pdf/writer.rb'
 
 # Offense count: 3
 # This cop supports safe autocorrection (--autocorrect).
 # Configuration parameters: AllowAsExpressionSeparator.
 Style/Semicolon:
   Exclude:
-    - 'lib/pdfrb/cli.rb'
-    - 'lib/pdfrb/filter/ascii_85_decode.rb'
-    - 'lib/pdfrb/source/tokenizer.rb'
+    - 'lib/eikogram/pdf/cli.rb'
+    - 'lib/eikogram/pdf/filter/ascii_85_decode.rb'
+    - 'lib/eikogram/pdf/source/tokenizer.rb'
 
 # Offense count: 1
 # This cop supports unsafe autocorrection (--autocorrect-all).
 # Configuration parameters: Mode.
 Style/StringConcatenation:
   Exclude:
-    - 'lib/pdfrb/model/cos/name_encoding.rb'
+    - 'lib/eikogram/pdf/model/cos/name_encoding.rb'
 
 # Offense count: 1
 # This cop supports safe autocorrection (--autocorrect).
 Style/SuperArguments:
   Exclude:
-    - 'lib/pdfrb/model/cos/dictionary.rb'
+    - 'lib/eikogram/pdf/model/cos/dictionary.rb'
 
 # Offense count: 19
 # This cop supports safe autocorrection (--autocorrect).
@@ -799,7 +799,7 @@ Style/TrailingCommaInArguments:
 # SupportedStylesForMultiline: comma, consistent_comma, diff_comma, no_comma
 Style/TrailingCommaInArrayLiteral:
   Exclude:
-    - 'lib/pdfrb/filter/ascii_85_decode.rb'
+    - 'lib/eikogram/pdf/filter/ascii_85_decode.rb'
 
 # Offense count: 16
 # This cop supports safe autocorrection (--autocorrect).
@@ -807,13 +807,13 @@ Style/TrailingCommaInArrayLiteral:
 # SupportedStylesForMultiline: comma, consistent_comma, diff_comma, no_comma
 Style/TrailingCommaInHashLiteral:
   Exclude:
-    - 'lib/pdfrb/configuration.rb'
-    - 'lib/pdfrb/content/graphic_object/arc.rb'
-    - 'lib/pdfrb/digital_signature/signing.rb'
-    - 'lib/pdfrb/document/annotations.rb'
-    - 'lib/pdfrb/document/pages.rb'
-    - 'lib/pdfrb/font_loader/true_type.rb'
-    - 'lib/pdfrb/image_loader/jpeg.rb'
-    - 'lib/pdfrb/image_loader/png.rb'
-    - 'spec/pdfrb/content/end_to_end_drawing_spec.rb'
-    - 'spec/pdfrb/round_trip_spec.rb'
+    - 'lib/eikogram/pdf/configuration.rb'
+    - 'lib/eikogram/pdf/content/graphic_object/arc.rb'
+    - 'lib/eikogram/pdf/digital_signature/signing.rb'
+    - 'lib/eikogram/pdf/document/annotations.rb'
+    - 'lib/eikogram/pdf/document/pages.rb'
+    - 'lib/eikogram/pdf/font_loader/true_type.rb'
+    - 'lib/eikogram/pdf/image_loader/jpeg.rb'
+    - 'lib/eikogram/pdf/image_loader/png.rb'
+    - 'spec/eikogram/pdf/content/end_to_end_drawing_spec.rb'
+    - 'spec/eikogram/pdf/round_trip_spec.rb'

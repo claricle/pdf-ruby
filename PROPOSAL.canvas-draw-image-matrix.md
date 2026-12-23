@@ -21,7 +21,7 @@ canvas.concat(scale_x, 0, 0, scale_y, x, y)
 canvas.emit_op(PdfrbExt::InvokeXObject, name)
 ```
 
-This works but bypasses pdfrb's Canvas abstraction. A proper API method
+This works but bypasses eikogram-pdf's Canvas abstraction. A proper API method
 would be cleaner and more discoverable.
 
 ## Proposed API
@@ -67,10 +67,10 @@ end
 ## Register InvokeXObject operator
 
 This proposal also requires registering the `Do` (Invoke XObject)
-operator in pdfrb's operator catalogue:
+operator in eikogram-pdf's operator catalogue:
 
 ```ruby
-module Pdfrb::Content::Operator
+module Eikogram::Pdf::Content::Operator
   class InvokeXObject < Base
     class << self
       def name; "Do"; end
@@ -83,5 +83,5 @@ end
 
 ## Priority
 
-Medium — the `idml` gem has a workaround via PdfrbExt, but pdfrb should
+Medium — the `idml` gem has a workaround via PdfrbExt, but eikogram-pdf should
 have the `Do` operator and a matrix-aware image drawing method built-in.
