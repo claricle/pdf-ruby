@@ -5,14 +5,14 @@ require "json"
 require "json_schemer"
 require "lens_core"
 
-CORPUS_DIR = File.expand_path("../fixtures/pdfs/corpus", __dir__)
+CORPUS_DIR = File.expand_path("../../fixtures/pdfs/corpus", __dir__)
 
-RSpec.describe "Pinned corpus through Pdfrb::Lens" do
+RSpec.describe "Pinned corpus through Eikogram::Pdf::Lens" do
   let(:manifest) { JSON.parse(File.read(File.join(CORPUS_DIR, "manifest.json"))).fetch("entries") }
   let(:schema) { JSONSchemer.schema(JSON.parse(File.read(LensCore::Schema::PATH))) }
 
   def report_json(entry)
-    report = Pdfrb::Lens.validate(File.binread(File.join(CORPUS_DIR, entry.fetch("file"))))
+    report = Eikogram::Pdf::Lens.validate(File.binread(File.join(CORPUS_DIR, entry.fetch("file"))))
     JSON.parse(LensCore::Renderers::Json.render(report))
   end
 
