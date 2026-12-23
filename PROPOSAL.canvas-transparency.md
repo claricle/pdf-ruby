@@ -12,7 +12,7 @@ rendering semi-transparent page items with blending modes
 The `idml` gem's element models include transparency attributes
 (`BlendingSetting`, `OpacityGradientStop`, `FillTransparencySetting`)
 that carry Opacity, BlendMode, and IsolatedKnockout settings. Without
-transparency support in pdfrb's Canvas, these attributes are silently
+transparency support in eikogram-pdf's Canvas, these attributes are silently
 ignored — semi-transparent shapes render at full opacity.
 
 IDML documents commonly use:
@@ -24,7 +24,7 @@ IDML documents commonly use:
 ## Proposed API
 
 ```ruby
-class Pdfrb::Content::Canvas
+class Eikogram::Pdf::Content::Canvas
   # Set fill/stroke opacity (0.0–1.0).
   # Uses ExtGState with /ca (fill alpha) and /CA (stroke alpha).
   # @param alpha [Float] opacity value (0.0 = transparent, 1.0 = opaque).
@@ -79,7 +79,7 @@ The Canvas applies it via `gs` operator:
 ## Document-level support
 
 ```ruby
-class Pdfrb::Document
+class Eikogram::Pdf::Document
   class ExtGStates
     def add(ca: nil, CA: nil, BM: nil, SMask: nil)
       # Create ExtGState dict, register in /Resources/ExtGState

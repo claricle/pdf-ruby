@@ -1,4 +1,4 @@
-# Releasing pdfrb
+# Releasing eikogram-pdf
 
 Releases are driven by the Metanorma CI reusable workflow at
 `.github/workflows/release.yml`. It supports two triggers:
@@ -43,7 +43,7 @@ gh workflow run release.yml \
 Or via `repository_dispatch` from another repo:
 
 ```sh
-gh api /repos/claricle/pdfrb/dispatches \
+gh api /repos/eikogram/eikogram-pdf-ruby/dispatches \
   -f event_type=do-release \
   -f 'client_payload[next_version]=0.8.0'
 ```
@@ -60,7 +60,7 @@ present as a fallback.
 ## Pre-release checklist
 
 * `bundle exec rake` is green locally.
-* `lib/pdfrb/version.rb` matches the intended release (the release
+* `lib/eikogram/pdf/version.rb` matches the intended release (the release
   workflow handles this automatically when given `next_version`).
 * `CHANGELOG.md` has an entry for the new version.
 * No uncommitted changes on `main`.
