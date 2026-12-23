@@ -15,7 +15,8 @@ module Eikogram
         # HexaPDF uses Ruby encoding flags to distinguish; we do the same:
         # UTF-8 = text, BINARY = byte.
         module StringEncoding
-          UTF16_BOM = "\xFE\xFF".b
+          # GLOBAL READ-ONLY: frozen so a worker Ractor can read it.
+          UTF16_BOM = "\xFE\xFF".b.freeze
 
           module_function
 

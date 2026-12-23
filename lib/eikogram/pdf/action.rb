@@ -25,13 +25,19 @@ module Eikogram
       autoload :Trans, "eikogram/pdf/action/types"
       autoload :GoToE, "eikogram/pdf/action/types"
 
+      # The action-type registry is CONTEXT: a per-Ractor table seeded from the
+      # published global read-only table (a class-level ivar raises
+      # Ractor::IsolationError in a worker Ractor).
+      REGISTRY_KEY = :actions
+      private_constant :REGISTRY_KEY
+
       class << self
         def registry
-          @registry ||= {}
+          Eikogram::Pdf.context.registry(REGISTRY_KEY)
         end
 
         def register(name, klass)
-          registry[name.to_sym] = klass
+          Eikogram::Pdf.context.register(REGISTRY_KEY, name.to_sym, klass)
         end
 
         def [](name)
@@ -41,14 +47,14 @@ module Eikogram
 
           # Lazy-load on miss: trigger autoload of GoTo which loads
           # the entire types.rb file and registers all subtypes.
-          GoTo unless @loaded
-          @loaded = true
+          GoTo unless Eikogram::Pdf.context.loaded?(REGISTRY_KEY)
+          Eikogram::Pdf.context.mark_loaded(REGISTRY_KEY)
           registry[key]
         end
 
         def types
-          GoTo unless @loaded
-          @loaded = true
+          GoTo unless Eikogram::Pdf.context.loaded?(REGISTRY_KEY)
+          Eikogram::Pdf.context.mark_loaded(REGISTRY_KEY)
           registry.keys
         end
       end

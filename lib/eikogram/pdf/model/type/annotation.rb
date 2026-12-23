@@ -5,6 +5,10 @@ module Eikogram
     module Model
       module Type
         class Annotation < Eikogram::Pdf::Model::Cos::Dictionary
+          # The /Subtype map lives in the per-Ractor context.
+          SUBTYPES = :annotation_subtypes
+          private_constant :SUBTYPES
+
           define_field :Type, type: Symbol, default: :Annot
           define_field :Subtype, type: Symbol, required: true
           define_field :Rect, type: Eikogram::Pdf::Model::Rectangle
@@ -79,12 +83,15 @@ module Eikogram
 
           # ---- Subtype dispatch ----
           class << self
+            # The subtype map is CONTEXT: a per-Ractor table seeded from the
+            # published global read-only table (a class-level ivar raises
+            # Ractor::IsolationError in a worker Ractor).
             def subtype_map
-              @subtype_map ||= {}
+              Eikogram::Pdf.context.registry(SUBTYPES)
             end
 
             def register_subtype(symbol, klass = self)
-              subtype_map[symbol] = klass
+              Eikogram::Pdf.context.register(SUBTYPES, symbol, klass)
             end
 
             def for_subtype(symbol)

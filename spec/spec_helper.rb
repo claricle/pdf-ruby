@@ -31,12 +31,31 @@ RSpec.configure do |config|
 end
 
 module PdfSpecHelpers
+  # Ractor#value replaced Ractor#take in Ruby 4.0; CI runs 3.2 through 4.x.
+  RACTOR_TAKE = RUBY_VERSION.split(".").first.to_i < 4
+
   def fixture_path(*segments)
     File.join(__dir__, "fixtures", *segments)
   end
 
   def read_fixture(*segments)
     File.binread(fixture_path(*segments))
+  end
+
+  # The result of a finished worker Ractor, on any supported Ruby.
+  def ractor_result(worker)
+    return worker.take if RACTOR_TAKE
+
+    worker.value
+  end
+
+  # Spawn a worker Ractor, or skip the example on Windows: a GC triggered in a
+  # worker Ractor hangs the process in rb_ractor_sched_barrier_start while the
+  # main Ractor waits on its port (Ruby bug #21537, still open).
+  def worker_ractor(*, &)
+    skip "Ruby bug #21537: a GC inside a worker Ractor hangs on Windows" if Gem.win_platform?
+
+    Ractor.new(*, &)
   end
 end
 

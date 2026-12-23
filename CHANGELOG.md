@@ -6,6 +6,15 @@ All notable changes to the eikogram-pdf gem will be documented in this file.
 
 ### Added
 
+* `Eikogram::Pdf::Context` and `Eikogram::Pdf.context`: the Context
+  architecture for Ractor safety. Global read-only content (the Adobe Glyph
+  List, the configuration defaults, the published registry tables) is built
+  once, deep-frozen and shared with every Ractor; everything mutable — the
+  logger, the text shaper, registry tables, memo caches, per-class field
+  metadata — is per Ractor. A whole parse or write now runs inside a worker
+  Ractor; documented in `docs/USAGE.md`.
+* `Eikogram::Pdf::Content::ColorSpace.registry` replaces the mutable
+  `REGISTRY` constant, which a worker Ractor could neither read nor extend.
 * `Task::FontInventory` lists a parsed document's fonts as embedded or
   referenced, with `font_program` and page usage; documented in
   `docs/USAGE.md`.
@@ -15,6 +24,16 @@ All notable changes to the eikogram-pdf gem will be documented in this file.
 
 ### Fixed
 
+* Class-level state no longer raises `Ractor::IsolationError` in worker
+  Ractors: registries (`Content::Operator`, `Filter`, `Color::ColorSpace`,
+  `Destination::Fit`, `Action`, `Annotation`, `Encryption::SecurityHandler`,
+  `Model::Type`, the action and annotation subtype maps,
+  `Arlington::Predicate::Functions`, `Model::Cos::Dictionary.type_map`), the
+  loader chains (`ImageLoader`, `Document::Fonts`), the Arlington definition
+  cache, the encoding reverse tables and `Layout::TextShaper.implementation`
+  all live in the context.
+* Byte constants built with `.b` (`PdfConstants`, `Cos::NameEncoding`,
+  `Cos::StringEncoding`) are frozen, so they are shareable across Ractors.
 * Serialize finite floats as plain decimal PDF numbers, preserving their
   values without exponent notation in coordinates, transforms and curve
   controls.

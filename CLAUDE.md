@@ -38,10 +38,22 @@ Run `bin/console` (create it if missing) for an interactive prompt preloaded wit
 | `Eikogram::Pdf::Serializer` | Model → PDF bytes (COS values) | `lib/eikogram/pdf/serializer.rb` |
 | `Eikogram::Pdf::Writer` | Document → file (xref + trailer assembly) | `lib/eikogram/pdf/writer.rb` |
 | `Eikogram::Pdf::Document` | Top-level facade | `lib/eikogram/pdf/document.rb` |
+| `Eikogram::Pdf::Context` | Per-Ractor state: logger, registries, memo caches, per-class field metadata | `lib/eikogram/pdf/context.rb` |
 
 ### Layering rule (MECE)
 
 Reader and Writer both depend on `Model` only. `Model` depends on `Arlington` for field metadata. `Content` extends `Model` with canvas + operators. Never shortcut across layers — the Serializer must never read bytes; the Parser must never write them.
+
+### Context architecture (Ractor safety)
+
+Every piece of class-level state is exactly one of:
+
+1. **GLOBAL READ-ONLY** — built once, deep-frozen, `Ractor.make_shareable`, readable from every Ractor. Either a constant (`Font::GlyphList::TABLE`, `Configuration::DEFAULTS`) or a declaration written once at class definition (`Model::Object.define_type`, `ArlingtonBacked#arlington_object_name`).
+2. **CONTEXT** — per Ractor, never shared unless explicitly useful and safe. It lives in `Eikogram::Pdf.context` (`Ractor.current[]` on Ruby 3.4+, `Thread.current[]` before), never in a class ivar: reading an unshareable class ivar raises `Ractor::IsolationError` in a worker, and writing any class ivar from a worker always raises.
+
+Registries are both halves: `Eikogram::Pdf.context.registry(:name)` is the mutable per-Ractor table, and the main Ractor publishes a shareable snapshot of it on every write (`Context.publish_registry`), so a worker Ractor starts from a copy of what the library registered while it loaded. Anything registered *inside* a worker stays there. Adding a registry = one `REGISTRY = :symbol` private constant in the owning module plus `Eikogram::Pdf.context.registry(REGISTRY)`; never reintroduce `@registry ||= {}`.
+
+`spec/eikogram/pdf/ractor_spec.rb` runs the flagged operations inside `Ractor.new` and asserts both halves.
 
 ### Autoload rule
 

@@ -8,6 +8,10 @@ module Eikogram
         # each have their own TSV (ActionGoTo, ActionURI, ...) so the
         # common fields are hand-coded here.
         class Action < Eikogram::Pdf::Model::Cos::Dictionary
+          # The /S subtype map lives in the per-Ractor context.
+          SUBTYPES = :action_subtypes
+          private_constant :SUBTYPES
+
           define_field :Type, type: Symbol, default: :Action
           define_field :S, type: Symbol, required: true
           define_field :Next, type: Eikogram::Pdf::Model::PdfArray
@@ -57,12 +61,15 @@ module Eikogram
           end
 
           class << self
+            # The subtype map is CONTEXT: a per-Ractor table seeded from the
+            # published global read-only table (a class-level ivar raises
+            # Ractor::IsolationError in a worker Ractor).
             def subtype_map
-              @subtype_map ||= {}
+              Eikogram::Pdf.context.registry(SUBTYPES)
             end
 
             def register_subtype(symbol, klass = self)
-              subtype_map[symbol] = klass
+              Eikogram::Pdf.context.register(SUBTYPES, symbol, klass)
             end
 
             def for_subtype(symbol)

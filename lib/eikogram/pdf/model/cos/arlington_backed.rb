@@ -11,8 +11,8 @@ module Eikogram
         # class is registered in Eikogram::Pdf::Model::Type.arlington_registry
         # so field-link resolution can find it.
         module ArlingtonBacked
-          # Pull the named Arlington TSV. Idempotent. Silently no-ops
-          # when the Arlington layer or the TSV is unavailable, so
+          # Pull the named Arlington TSV. Idempotent per Ractor. Silently
+          # no-ops when the Arlington layer or the TSV is unavailable, so
           # hand-coded subclasses still work.
           def arlington_object(name, version: "latest")
             return if arlington_loaded_for?(name)
@@ -21,18 +21,40 @@ module Eikogram
             definition = Eikogram::Pdf::Arlington::Loader.object_definition(name, version: version)
             return unless definition
 
+            # Written once: a worker Ractor materializing the same declaration
+            # must not rewrite the class ivar (that raises IsolationError).
+            @arlington_object_name = name.freeze unless arlington_object_name
             arlington_mark_loaded(name)
             Eikogram::Pdf::Model::Type.register_arlington(name, self) if Eikogram::Pdf::Model.const_defined?(:Type)
             apply_arlington_definition(definition)
           end
 
+          # The declared TSV name, or nil when the class declares none.
+          #
+          # GLOBAL READ-ONLY: written once at class definition and holding a
+          # frozen String, so every Ractor reads the same declaration.
+          def arlington_object_name
+            @arlington_object_name
+          end
+
+          # Materialize the declared TSV in the CURRENT Ractor when it has
+          # not materialized it yet. The parsed definition is CONTEXT (it
+          # holds mutable value objects), so each Ractor derives its own.
+          def arlington_materialize
+            return if Eikogram::Pdf.context.arlington_loaded_name(self)
+            return unless arlington_object_name
+
+            arlington_object(arlington_object_name)
+          end
+          private :arlington_materialize
+
           def arlington_loaded_for?(arlington_name)
-            @arlington_loaded_name == arlington_name
+            Eikogram::Pdf.context.arlington_loaded_name(self) == arlington_name
           end
           private :arlington_loaded_for?
 
           def arlington_mark_loaded(name)
-            @arlington_loaded_name = name
+            Eikogram::Pdf.context.set_arlington_loaded_name(self, name)
           end
           private :arlington_mark_loaded
 
