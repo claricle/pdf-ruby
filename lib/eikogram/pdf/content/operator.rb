@@ -11,47 +11,55 @@ module Eikogram
       # switch edits (open/closed). Mirrors the postscript gem's
       # Model::Operators pattern.
       module Operator
-        @registry = {}
-
         # Referenced directly by the Parser for BI ... ID ... EI
         # sequences; the remaining operator classes load via
         # eager_load! / Operator[].
         autoload :BeginInlineImage, "eikogram/pdf/content/operators/inline_image"
         autoload :EndInlineImage, "eikogram/pdf/content/operators/inline_image"
 
+        # The operator catalogue is CONTEXT: a per-Ractor table seeded from
+        # the published global read-only catalogue, so the registrations made
+        # while the library loaded reach every Ractor without sharing a
+        # mutable Hash (a class-level ivar raises Ractor::IsolationError in a
+        # worker Ractor).
+        REGISTRY_KEY = :content_operators
+        private_constant :REGISTRY_KEY
+
         class << self
-          attr_reader :registry
+          def registry
+            Eikogram::Pdf.context.registry(REGISTRY_KEY)
+          end
 
           def register(name, klass)
-            @registry[name.to_s] = klass
+            Eikogram::Pdf.context.register(REGISTRY_KEY, name.to_s, klass)
           end
 
           def [](name)
             key = name.to_s
-            result = @registry[key]
+            result = registry[key]
             return result if result
 
             # Lazy-load on miss: trigger eager_load! which populates
             # the registry, then retry.
-            eager_load! unless @eager_loaded
-            @registry[key]
+            eager_load! unless Eikogram::Pdf.context.loaded?(REGISTRY_KEY)
+            registry[key]
           end
 
           def names
-            @registry.keys
+            registry.keys
           end
 
           # Force-load all operator implementations so register calls
-          # fire and populate the registry. Idempotent.
+          # fire and populate the registry. Idempotent per Ractor.
           def eager_load!
-            return if @eager_loaded
+            return if Eikogram::Pdf.context.loaded?(REGISTRY_KEY)
 
             Eikogram::Pdf::Content::Operators.constants.each do |c|
               Eikogram::Pdf::Content::Operators.const_get(c)
             rescue NameError
               # Skip modules that don't resolve.
             end
-            @eager_loaded = true
+            Eikogram::Pdf.context.mark_loaded(REGISTRY_KEY)
           end
         end
 

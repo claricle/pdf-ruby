@@ -43,9 +43,16 @@ module Eikogram
             end
           end
 
+          # The reverse tables are derived global read-only content (each is a
+          # pure inversion of a frozen encoding TABLE), memoized per Ractor:
+          # a memo that keeps growing is CONTEXT, and a class-level ivar
+          # raises Ractor::IsolationError in a worker Ractor.
+          REVERSE_TABLES = :encoding_reverse_tables
+          private_constant :REVERSE_TABLES
+
           def reverse_table_for(name)
-            @reverse_tables ||= {}
-            @reverse_tables[name] ||= build_reverse_table(name)
+            memo = Eikogram::Pdf.context.memo(REVERSE_TABLES)
+            memo[name] ||= Ractor.make_shareable(build_reverse_table(name))
           end
 
           def build_reverse_table(name)

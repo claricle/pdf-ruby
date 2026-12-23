@@ -49,6 +49,62 @@ module FuzzHelpers
     bytes
   end
 
+  CONTENT_MUTATIONS = %i[truncated_operands unbalanced_q unbalanced_bt broken_inline_image huge_numbers deep_arrays deep_dicts].freeze
+
+  CONTENT_SEED_STREAMS = [
+    "q\n1 0 0 1 10 20 cm\n0 0 10 10 re\nf\nQ\n",
+    "BT\n/F1 12 Tf\n72 700 Td\n(Hello) Tj\n[(A) -120 (B)] TJ\nET\n",
+    "q\nBI /W 2 /H 2 /BPC 8 /CS /G ID \x00\x01\x02\x03\nEI\nQ\n",
+    "/P << /MCID 0 >> BDC\n0 0 m 5 5 l 10 0 l h S\nEMC\n",
+  ].map { |s| s.b.freeze }.freeze
+
+  def content_stream_bytes(random)
+    CONTENT_SEED_STREAMS.sample(random: random)
+  end
+
+  BROKEN_INLINE_IMAGES = ["BI /W 2 /H", "BI /W 2 /H 2 ID abc", "BI ID EI", "BI /W ID \x00\xFF EI", "BI /F [/AHx /Fl] ID zz"].map { |s| s.b.freeze }.freeze
+
+  # Depths straddle the default parser.max_nesting_depth of 100, so some
+  # cases reach the processor and others hit the nesting limit.
+  def mutate_content(source, mutation, random)
+    case mutation
+    when :truncated_operands
+      # Cut mid-stream so operands are left without their operator.
+      source.byteslice(0, random.rand(1..source.bytesize))
+    when :unbalanced_q
+      unbalanced("q", "Q", random) + source
+    when :unbalanced_bt
+      unbalanced("BT", "ET", random) + source
+    when :broken_inline_image
+      source + BROKEN_INLINE_IMAGES.sample(random: random)
+    when :huge_numbers
+      d = "9" * random.rand(20..4000)
+      "#{d} #{d}.#{d} -#{d} 1e999 #{d} #{d} cm\n#{d} 0 Td\n".b + source
+    when :deep_arrays
+      depth = random.rand(50..5000)
+      nested = random.rand(2).zero? ? "#{'[' * depth}#{']' * depth} TJ\n" : "[" * depth
+      nested.b + source
+    when :deep_dicts
+      depth = random.rand(50..5000)
+      nested = random.rand(2).zero? ? "/K #{'<< /K ' * depth}1#{' >>' * depth} BDC\n" : "<< /K " * depth
+      nested.b + source
+    else
+      raise ArgumentError, "unknown content mutation: #{mutation}"
+    end
+  end
+
+  # Many opening operators, or a few closing ones with nothing to close.
+  def unbalanced(open, close, random)
+    text = random.rand(2).zero? ? "#{open}\n" * random.rand(1..2000) : "#{close}\n" * random.rand(1..50)
+    text.b
+  end
+
+  def process_content(bytes)
+    Eikogram::Pdf::Content::Processor.new.process(bytes)
+  rescue Eikogram::Pdf::Error => e
+    e
+  end
+
   def read_objects(bytes)
     document = Eikogram::Pdf.parse(bytes)
     # Parsing alone leaves the indirect object bodies unread.

@@ -50,6 +50,16 @@ RSpec.describe Eikogram::Pdf::Content::Parser do
     expect(parser.each_invocation.to_a.first.last).to eq([[]])
   end
 
+  it "reports a dictionary cut off after a key as unterminated" do
+    expect { described_class.parse("/P << /MCID").each_invocation.to_a }
+      .to raise_error(Eikogram::Pdf::SyntaxError, /unterminated dict/)
+  end
+
+  it "returns the partial header of an inline image cut off after a key" do
+    list = described_class.parse("BI /W 2 /H").each_invocation.to_a
+    expect(list.first.last.first.header).to eq(Width: 2, Height: nil)
+  end
+
   it "restores depth after a syntax error" do
     parser = parser_for("<< 1 [] TJ", limit: 1)
     expect { parser.each_invocation.to_a }.to raise_error(Eikogram::Pdf::SyntaxError)

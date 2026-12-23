@@ -16,13 +16,19 @@ module Eikogram
       #
       # OCP: new color space = subclass + register_as.
       class ColorSpace
+        # The colour-space registry is CONTEXT: a per-Ractor table seeded from
+        # the published global read-only table (a class-level ivar raises
+        # Ractor::IsolationError in a worker Ractor).
+        REGISTRY_KEY = :color_spaces
+        private_constant :REGISTRY_KEY
+
         class << self
           def registry
-            @registry ||= {}
+            Eikogram::Pdf.context.registry(REGISTRY_KEY)
           end
 
           def register(name, klass)
-            registry[name.to_sym] = klass
+            Eikogram::Pdf.context.register(REGISTRY_KEY, name.to_sym, klass)
           end
 
           def [](name)

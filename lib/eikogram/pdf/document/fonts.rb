@@ -156,9 +156,20 @@ module Eikogram
           desc&.value&.key?(:FontFile2)
         end
 
+        # The loader chain is CONTEXT: per Ractor, seeded from the published
+        # global read-only chain (a class-level ivar raises
+        # Ractor::IsolationError in a worker Ractor).
+        LOADERS = :font_loaders
+        private_constant :LOADERS
+
         class << self
-          def loaders; @loaders ||= []; end
-          def register_loader(loader); loaders.unshift(loader); end
+          def loaders
+            Eikogram::Pdf.context.ordered_registry(LOADERS)
+          end
+
+          def register_loader(loader)
+            Eikogram::Pdf.context.register_first(LOADERS, loader)
+          end
         end
 
         register_loader ->(doc, name, **opts) {

@@ -71,6 +71,11 @@ module Eikogram
         class << self
           # Statically declare the /Type value for this class. Read via
           # `pdf_type`. Used by Document#wrap to dispatch.
+          #
+          # GLOBAL READ-ONLY: declared once at class definition and never
+          # written at runtime, so the class ivar holds a shareable Symbol
+          # that every Ractor reads. Anything mutated at runtime belongs in
+          # Eikogram::Pdf::Context instead.
           def define_type(type)
             @pdf_type = type
           end

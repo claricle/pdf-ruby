@@ -19,26 +19,28 @@ module Eikogram
           # ---- Per-class field registry ----
 
           # Shared type registry (s7.7 /Type symbol -> Dictionary
-          # subclass). Lives on the Dictionary class itself, NOT on
-          # subclasses, so register_type from any subclass lands in the
-          # same map.
-          TYPE_MAP = {}
+          # subclass). CONTEXT: a per-Ractor table seeded from the
+          # published global read-only table, so `register_type` from any
+          # subclass reaches the same map without a mutable constant (an
+          # unshareable constant raises Ractor::IsolationError outside the
+          # main Ractor).
+          TYPE_MAP = :dictionary_types
           private_constant :TYPE_MAP
 
           class << self
             # /Type-symbol -> Dictionary subclass. Populated by
             # `register_type`. Used by Document#wrap to dispatch.
             def type_map
-              TYPE_MAP
+              Eikogram::Pdf.context.registry(TYPE_MAP)
             end
 
             def register_type(symbol, klass = self)
-              TYPE_MAP[symbol] = klass
+              Eikogram::Pdf.context.register(TYPE_MAP, symbol, klass)
               klass.define_type(symbol) unless klass.pdf_type
             end
 
             def lookup_type(symbol)
-              TYPE_MAP[symbol]
+              type_map[symbol]
             end
 
             # Declare a field on this class. Mirrors HexaPDF's
@@ -47,10 +49,13 @@ module Eikogram
             def define_field(pdf_name, type:, required: false, default: nil,
                              indirect: nil, allowed_values: nil, version: "1.0",
                              arlington: nil)
-              own_fields[pdf_name] = Fields::Field.new(
-                pdf_name, type: type, required: required, default: default,
-                indirect: indirect, allowed_values: allowed_values,
-                version: version, arlington: arlington
+              Eikogram::Pdf.context.register(
+                self, pdf_name,
+                Fields::Field.new(
+                  pdf_name, type: type, required: required, default: default,
+                  indirect: indirect, allowed_values: allowed_values,
+                  version: version, arlington: arlington
+                )
               )
             end
 
@@ -83,8 +88,15 @@ module Eikogram
             end
             private :apply_arlington_definition
 
+            # { pdf_name => Fields::Field } declared on this class.
+            #
+            # Field metadata is GLOBAL READ-ONLY content — declared once at
+            # class definition, published as a shareable table — held in a
+            # per-Ractor table keyed by the class, so a worker Ractor reads
+            # the same declarations (hand-coded and TSV-derived alike)
+            # without touching a class-level ivar.
             def own_fields
-              @own_fields ||= {}
+              Eikogram::Pdf.context.registry(self)
             end
             private :own_fields
 
@@ -101,7 +113,9 @@ module Eikogram
               key = arlington_key_to_symbol(field_def.key)
               existing = own_fields[key]
               if existing
-                own_fields[key] = merged_field(existing, field_def)
+                Eikogram::Pdf.context.register(
+                  self, key, merged_field(existing, field_def)
+                )
                 return
               end
 

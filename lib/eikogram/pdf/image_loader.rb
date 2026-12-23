@@ -14,22 +14,27 @@ module Eikogram
       autoload :TIFF, "eikogram/pdf/image_loader/tiff"
       autoload :GIF, "eikogram/pdf/image_loader/gif"
 
-      @loaders = []
+      REGISTRY_KEY = :image_loaders
+      private_constant :REGISTRY_KEY
 
       class << self
-        attr_reader :loaders
+        # The loader chain is CONTEXT: per Ractor, seeded from the published
+        # global read-only chain.
+        def loaders
+          Eikogram::Pdf.context.ordered_registry(REGISTRY_KEY)
+        end
 
         # Register a loader. Loaders are tried in registration order;
         # first non-nil return wins.
         def register(loader)
-          @loaders << loader
+          Eikogram::Pdf.context.register_last(REGISTRY_KEY, loader)
         end
 
         # Build an image XObject from +io+ (IO, file path, or bytes).
         # Iterates registered loaders until one matches.
         def load(document, io, **opts)
           bytes = read_bytes(io)
-          @loaders.each do |loader|
+          loaders.each do |loader|
             result = loader.call(document, bytes, **opts)
             return result if result
           end
@@ -38,7 +43,7 @@ module Eikogram
         end
 
         def reset!
-          @loaders.clear
+          Eikogram::Pdf.context.clear_ordered_registry(REGISTRY_KEY)
         end
 
         private

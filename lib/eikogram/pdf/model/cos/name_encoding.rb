@@ -9,9 +9,13 @@ module Eikogram
         # `#xx`-escaped; we always emit `#` escapes for the delimiter set
         # even when printable, to match HexaPDF behaviour.
         module NameEncoding
-          DELIMITERS = "()<>[]{}/%".b
-          WHITESPACE = " \t\n\f\r\0".b
-          ESCAPE_CHARS = (DELIMITERS + WHITESPACE + "#").b.chars.uniq.freeze
+          # GLOBAL READ-ONLY: frozen (and, for the array, deep-frozen) so a
+          # worker Ractor can read them — `.b` would return mutable strings.
+          DELIMITERS = "()<>[]{}/%".b.freeze
+          WHITESPACE = " \t\n\f\r\0".b.freeze
+          ESCAPE_CHARS = Ractor.make_shareable(
+            (DELIMITERS + WHITESPACE + "#").b.chars.uniq
+          )
 
           module_function
 

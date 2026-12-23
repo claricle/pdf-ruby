@@ -4,19 +4,28 @@ module Eikogram
   module Pdf
     module Content
       module ColorSpace
-        REGISTRY = {} # rubocop:disable Style/MutableConstant
+        # The family registry is CONTEXT: a per-Ractor table seeded from the
+        # published global read-only table. It was a mutable constant before,
+        # which a worker Ractor can neither read nor extend (an unshareable
+        # constant raises Ractor::IsolationError outside the main Ractor).
+        REGISTRY_KEY = :content_color_spaces
+        private_constant :REGISTRY_KEY
 
         class << self
+          def registry
+            Eikogram::Pdf.context.registry(REGISTRY_KEY)
+          end
+
           def register(name, klass)
-            REGISTRY[name.to_sym] = klass
+            Eikogram::Pdf.context.register(REGISTRY_KEY, name.to_sym, klass)
           end
 
           def resolve(name, _document = nil)
-            REGISTRY[name.to_sym]
+            registry[name.to_sym]
           end
 
           def families
-            REGISTRY.keys
+            registry.keys
           end
         end
 
