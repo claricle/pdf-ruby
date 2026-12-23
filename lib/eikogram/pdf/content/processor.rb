@@ -21,6 +21,7 @@ module Eikogram
           @current_path = []
           @pending_clip = nil
           @warnings = []
+          @operand_ranges = {}
         end
 
         # Feed +bytes+ (or IO) through the parser, invoking each
@@ -28,12 +29,14 @@ module Eikogram
         # warnings. Page is optional caller-supplied context; offsets are byte
         # positions in the input stream.
         def process(io_or_string, page: nil)
-          Parser.parse(io_or_string, config: @config).each_invocation do |op_class, operands|
+          parser = Parser.parse(io_or_string, config: @config)
+          parser.each_invocation do |op_class, operands|
             if op_class.is_a?(Operator::Unknown)
               @warnings << UnsupportedOperator.new(operator: op_class.name, page: page, offset: op_class.offset)
               next
             end
 
+            check_operand_count(op_class, operands, parser.tokenizer.pos)
             track_path(op_class.name, operands)
             op_class.invoke(self, *operands)
             finish_path if %w[S s f F f* B B* b b* n].include?(op_class.name)
@@ -110,6 +113,29 @@ module Eikogram
         def inline_image(_image); end
 
         private
+
+        # Raise a typed error instead of letting +invoke+ fail with an
+        # ArgumentError when a stream supplies the wrong number of operands.
+        # Operators taking a rest parameter accept any count.
+        def check_operand_count(op_class, operands, position)
+          min, max = operand_range(op_class)
+          return if operands.length >= min && (max.nil? || operands.length <= max)
+
+          expected = max == min ? min.to_s : "#{min}..#{max}"
+          raise Eikogram::Pdf::SyntaxError.new(
+            "operator #{op_class.name} takes #{expected} operands, got #{operands.length}",
+            source_position: position,
+          )
+        end
+
+        def operand_range(op_class)
+          @operand_ranges[op_class] ||= begin
+            params = op_class.method(:invoke).parameters.drop(1)
+            min = params.count { |type, _| type == :req }
+            rest = params.any? { |type, _| type == :rest }
+            [min, rest ? nil : min + params.count { |type, _| type == :opt }].freeze
+          end
+        end
 
         # Record independently of overridable path hooks. Each command keeps
         # its CTM because paths can span changes to the graphics state.
