@@ -1,0 +1,17 @@
+{
+  "_comment": "Files are stored as .bin because *.pdf is gitignored. 'kinds' is the sorted set of unique diagnostic kinds.",
+  "entries": [
+    { "file": "simple.bin", "source": "Task::GenerateCorpus.simple_text", "valid": true, "kinds": [] },
+    { "file": "multipage.bin", "source": "Task::GenerateCorpus.multipage_text", "valid": true, "kinds": [] },
+    { "file": "with_outline.bin", "source": "Task::GenerateCorpus.with_outline", "valid": true, "kinds": [] },
+    { "file": "tagged.bin", "source": "Task::GenerateCorpus.tagged_pdf", "valid": true, "kinds": [] },
+    { "file": "with_layers.bin", "source": "Task::GenerateCorpus.with_layers", "valid": true, "kinds": [] },
+    { "file": "with_form.bin", "source": "Task::GenerateCorpus.with_form", "valid": true, "kinds": [] },
+    { "file": "self_referencing_form.bin", "source": "hand-made: form XObject whose resources reference itself", "valid": true, "kinds": [] },
+    { "file": "broken_xref.bin", "source": "hand-made: startxref points past end of file", "valid": false, "kinds": ["pdf.parse"] },
+    { "file": "bad_object_stream.bin", "source": "hand-made: ObjStm with garbage payload and bogus /First", "valid": false, "kinds": ["pdf.parse"] },
+    { "file": "truncated_stream.bin", "source": "hand-made: simple.bin cut inside the first stream", "valid": false, "kinds": ["pdf.validation"] },
+    { "file": "empty.bin", "source": "hand-made: zero bytes", "valid": false, "kinds": ["pdf.validation"] },
+    { "file": "garbage.bin", "source": "hand-made: non-PDF text", "valid": false, "kinds": ["pdf.validation"] }
+  ]
+}
