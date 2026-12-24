@@ -22,6 +22,21 @@ All notable changes to the eikogram-pdf gem will be documented in this file.
   spaces and Image/Form XObjects reachable from page resources, and
   `eikogram-pdf resources INPUT` prints them; documented in `docs/USAGE.md`.
 
+* `Content::Processor` applies `gs`: the named ExtGState's entries (`CA`,
+  `ca`, `BM`, `SMask`, `LW`, `LC`, `LJ`, `ML`, `D`, `AIS`, `TK`, `Font`) merge
+  into `graphics_state`; a missing or unreadable one records
+  `ExtGStateUnavailable`.
+* `Content::Processor` resolves `sh` from the page resources and calls the
+  new `draw_shading(shading, graphics_state)` hook with a typed
+  `ShadingType1`–`ShadingType7`; a missing or unreadable shading records
+  `ShadingUnavailable`. `paint_shading(name)` remains the operator entry point.
+* `Content::Processor` handles `Do`: images go to `draw_image`, and Form
+  XObjects are drawn in place (`/Matrix`, `/BBox`, `/Resources`), with
+  `begin_transparency_group` / `end_transparency_group` hooks for
+  `/Group /S /Transparency` forms (`TransparencyGroup`). A missing or
+  unreadable XObject records `XObjectUnavailable`; a self-invoking or too deeply
+  nested form raises `FormRecursionError`. Documented in `docs/USAGE.md`.
+
 ### Fixed
 
 * Class-level state no longer raises `Ractor::IsolationError` in worker

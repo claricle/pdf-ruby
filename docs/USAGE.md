@@ -244,6 +244,69 @@ colour space or XObject once. ICC, Separation and DeviceN spaces also fill
 their `base`. Forms report `bbox` and their transparency `group`.
 `page_indices` are zero-based.
 
+## Walking Content with a Processor (gs, sh, Do)
+
+`Content::Processor` walks a content stream, keeps the graphics state, and
+calls hooks you override. Give it the page's `resources:` and the `document:`
+so `gs` (ExtGState), `sh` (shading) and `Do` (XObject) can be resolved.
+
+```ruby
+class Counter < Eikogram::Pdf::Content::Processor
+  attr_reader :alphas, :forms, :groups, :images
+
+  def initialize(**)
+    super
+    @alphas = []
+    @forms = @groups = @images = 0
+  end
+
+  def paint_xobject(name)
+    @forms += 1
+    super
+  end
+
+  def draw_image(_image, _graphics_state)
+    @images += 1
+    @forms -= 1
+  end
+
+  def begin_transparency_group(_group, _graphics_state)
+    @groups += 1
+  end
+
+  def paint_path(**)
+    @alphas << graphics_state.fill_alpha
+  end
+end
+
+doc = Eikogram::Pdf::Document.new
+form = doc.add({ Type: :XObject, Subtype: :Form, BBox: [0, 0, 10, 10],
+                 Group: { S: :Transparency, I: true } },
+               type: Eikogram::Pdf::Model::Cos::Stream)
+form.stream = "0 0 10 10 re f"
+resources = { ExtGState: { Half: { ca: 0.5 } }, XObject: { Fm1: form.ref } }
+
+counter = Counter.new(resources: resources, document: doc)
+counter.process("/Half gs 0 0 5 5 re f /Fm1 Do")
+counter.alphas  # => [0.5, 0.5]  (page path, then the path inside the form)
+counter.forms   # => 1
+counter.groups  # => 1
+```
+
+`gs` merges the named ExtGState into `graphics_state` (`fill_alpha`,
+`stroke_alpha`, `blend_mode`, `soft_mask`, `line_width`, ...). `sh` resolves
+the shading and calls `draw_shading(shading, graphics_state)` with a typed
+`ShadingType1`–`ShadingType7`. `Do` calls `draw_image(image, graphics_state)`
+for an Image, and draws a Form in place: its `/Matrix` and `/BBox` apply, its
+`/Resources` take effect, and a `/Group /S /Transparency` form is bracketed by
+`begin_transparency_group(group, graphics_state)` and
+`end_transparency_group(group)`, where `group` has `isolated`, `knockout` and
+`color_space`. A name missing from the resources, or a resource that cannot be
+read, adds an `ExtGStateUnavailable`, `ShadingUnavailable` or
+`XObjectUnavailable` entry (`name`, `page`, `reason`) to `warnings` instead
+of raising. A form that invokes itself, or nests deeper than
+`content.max_form_depth`, raises `FormRecursionError`.
+
 ## Ractors (parallel work)
 
 Class-level state is split two ways: global read-only content (the Adobe
