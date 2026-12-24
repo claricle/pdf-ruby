@@ -56,6 +56,29 @@ RSpec.describe "seeded content-stream fuzzing" do
     end.join
   end
 
+  def random_inline_image(random)
+    width = random.rand(1..16)
+    height = random.rand(1..16)
+    space, components = { G: 1, RGB: 3, CMYK: 4 }.to_a.sample(random: random)
+    header = { Width: width, Height: height, BitsPerComponent: 8, ColorSpace: space }
+    pixels = random.bytes(width * height * components)
+
+    # The parser skips leading whitespace after ID and scans for whitespace + EI.
+    # Encode ambiguous payloads so the generated stream has a single boundary.
+    if random.rand(2).zero? || pixels.match?(/\A[\x00\t\n\f\r ]|[\x00\t\n\f\r ]EI/n)
+      header[:Filter] = :AHx
+      pixels = "#{pixels.unpack1('H*')}>".b
+    end
+    Eikogram::Pdf::Content::InlineImage.new(header: header, data: pixels)
+  end
+
+  def inline_image_invocations(image)
+    serializer = Eikogram::Pdf::Serializer.new
+    prefix = Eikogram::Pdf::Content::Operator["BI"].serialize(serializer, **image.header)
+    stream = "q\n".b << prefix << image.data << "\nEI\nQ\n"
+    Eikogram::Pdf::Content::Parser.parse(stream).each_invocation.to_a
+  end
+
   FuzzHelpers::ITERATIONS.times do |iteration|
     label = "EIKOGRAM_PDF_FUZZ_SEED=#{FuzzHelpers.seed} iteration=#{iteration}"
 
@@ -68,6 +91,19 @@ RSpec.describe "seeded content-stream fuzzing" do
       second = Eikogram::Pdf::Content::Parser.parse(text).each_invocation.to_a
 
       expect(second).to eq(first)
+    end
+
+    it "round-trips the inline image header and payload between q and Q (#{label})" do
+      image = random_inline_image(Random.new(FuzzHelpers.seed + iteration))
+      expected = [
+        [Eikogram::Pdf::Content::Operator["q"], []],
+        [Eikogram::Pdf::Content::Operator["BI"], [have_attributes(header: image.header, data: image.data)]],
+        [Eikogram::Pdf::Content::Operator["Q"], []],
+      ]
+      first = inline_image_invocations(image)
+      expect(first).to match(expected)
+      second = inline_image_invocations(first[1].last.first)
+      expect(second).to match(expected)
     end
   end
 end
