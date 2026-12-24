@@ -29,7 +29,7 @@ module Eikogram
             def name; "Do"; end
 
             def invoke(processor, name)
-              processor.invoke_xobject(name)
+              processor.paint_xobject(name)
             end
 
             def serialize(_serializer, name)

@@ -87,18 +87,17 @@ module Eikogram
       end
     end
 
-    # Content processing descended into Form XObjects past the configured
-    # "content.max_form_depth" (+reason+ :depth), or a form invoked itself
-    # directly or through nested forms (+reason+ :cycle). Carries the
-    # +oid+ of the offending form (nil for a direct object) and the
-    # nesting +depth+ reached.
-    class XObjectNestingError < Error
-      attr_reader :oid, :depth, :reason
+    # A content stream invoked a Form XObject that is already being drawn
+    # (a cycle), or nested forms deeper than +depth_limit+
+    # ("content.max_form_depth"). Carries the +oid+ / +gen+ of the form
+    # that was refused (nil for a direct, unnumbered form).
+    class FormRecursionError < Error
+      attr_reader :oid, :gen, :depth_limit
 
-      def initialize(message, oid: nil, depth: nil, reason: nil)
+      def initialize(message, oid: nil, gen: nil, depth_limit: nil)
         @oid = oid
-        @depth = depth
-        @reason = reason
+        @gen = gen
+        @depth_limit = depth_limit
         super(message)
       end
     end
