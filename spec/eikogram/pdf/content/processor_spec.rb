@@ -296,3 +296,100 @@ RSpec.describe Eikogram::Pdf::Content::Processor, "#update_text_state" do
     expect([state.text_state.font_name, state.text_state.font_size]).to eq([:F1, 9.0])
   end
 end
+
+RSpec.describe Eikogram::Pdf::Content::Processor, "#paint_shading" do
+  let(:recorder_class) do
+    Class.new(described_class) do
+      attr_reader :drawn
+
+      def draw_shading(shading, graphics_state)
+        (@drawn ||= []) << [shading, graphics_state]
+      end
+    end
+  end
+  let(:resources) do
+    { ExtGState: { G: { ca: 0.25 } },
+      Shading: { Sh1: { ShadingType: 2, ColorSpace: :DeviceRGB, Coords: [0, 0, 1, 1] } } }
+  end
+
+  def parsed_page(doc)
+    output = StringIO.new("".b)
+    doc.write(io: output)
+    Eikogram::Pdf::Document.new(io: StringIO.new(output.string)).pages.first
+  end
+
+  def processor_for(page)
+    recorder_class.new(resources: page.resources, document: page.document)
+  end
+
+  it "gives draw_shading the typed shading and the current graphics state" do
+    processor = recorder_class.new(resources: resources).process("/G gs /Sh1 sh")
+    shading, state = processor.drawn.first
+    expect(shading).to be_a(Eikogram::Pdf::Model::Type::ShadingType2)
+    expect(shading.shading_type).to eq(2)
+    expect(state.fill_alpha).to eq(0.25)
+    expect(processor.warnings).to be_empty
+  end
+
+  it "records a warning for a name missing from the resources" do
+    processor = recorder_class.new(resources: resources).process("/Gone sh", page: 3)
+    expect(processor.warnings).to eq(
+      [described_class::ShadingUnavailable.new(name: :Gone, page: 3, reason: :missing)]
+    )
+    expect(processor.drawn).to be_nil
+  end
+
+  it "records a warning when there are no resources at all" do
+    processor = recorder_class.new.process("/Sh1 sh")
+    expect(processor.warnings.map(&:reason)).to eq([:missing])
+  end
+
+  it "records a warning and skips draw_shading for unknown types and non-dictionary entries" do
+    res = { Shading: { S1: { ShadingType: 9 }, S2: {}, S3: 5 } }
+    processor = recorder_class.new(resources: res)
+    expect { processor.process("/S1 sh /S2 sh /S3 sh") }.not_to raise_error
+    expect(processor.drawn).to be_nil
+    expect(processor.warnings.map { |w| [w.name, w.reason] }).to eq(
+      [%i[S1 unreadable], %i[S2 unreadable], %i[S3 unreadable]]
+    )
+  end
+
+  it "gives draw_shading typed stream shadings (types 4-7) in hash form" do
+    [4, 7].each do |type|
+      processor = recorder_class.new(resources: { Shading: { S: { ShadingType: type } } })
+      shading = processor.process("/S sh").drawn.first.first
+      expect(shading).to be_a(Eikogram::Pdf::Model::Type.const_get("ShadingType#{type}"))
+    end
+  end
+
+  it "gives draw_shading a typed ShadingType4 with its data for a parsed stream shading" do
+    doc = Eikogram::Pdf::Document.new
+    sh = doc.add({ ShadingType: 4, ColorSpace: :DeviceRGB, BitsPerCoordinate: 8,
+                   BitsPerComponent: 8, BitsPerFlag: 8, Decode: [0, 1] * 5 },
+                 type: Eikogram::Pdf::Model::Cos::Stream)
+    sh.stream = "abc"
+    doc.pages.add[:Resources] = { Shading: { S: sh.ref } }
+    shading = processor_for(parsed_page(doc)).process("/S sh").drawn.first.first
+    expect(shading).to be_a(Eikogram::Pdf::Model::Type::ShadingType4)
+    expect(shading.stream).to eq("abc")
+  end
+
+  it "resolves an indirect shading to a typed object, not a reference" do
+    doc = Eikogram::Pdf::Document.new
+    sh = doc.add({ ShadingType: 2, ColorSpace: :DeviceRGB, Coords: [0, 0, 1, 1] })
+    doc.pages.add[:Resources] = { Shading: { S: sh.ref } }
+    processor = processor_for(parsed_page(doc)).process("/S sh")
+    expect(processor.drawn.first.first).to be_a(Eikogram::Pdf::Model::Type::ShadingType2)
+    expect(processor.warnings).to be_empty
+  end
+
+  it "resolves an indirect /Resources and an indirect /Shading dictionary" do
+    doc = Eikogram::Pdf::Document.new
+    sh = doc.add({ ShadingType: 2, ColorSpace: :DeviceRGB, Coords: [0, 0, 1, 1] })
+    shadings = doc.add({ S: sh.ref })
+    doc.pages.add[:Resources] = doc.add({ Shading: shadings.ref }).ref
+    processor = processor_for(parsed_page(doc)).process("/S sh")
+    expect(processor.warnings).to be_empty
+    expect(processor.drawn.first.first).to be_a(Eikogram::Pdf::Model::Type::ShadingType2)
+  end
+end

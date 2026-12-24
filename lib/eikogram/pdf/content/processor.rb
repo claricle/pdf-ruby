@@ -15,6 +15,11 @@ module Eikogram
         # (+reason+ :missing) or one that does not resolve to a dictionary
         # (+reason+ :unreadable).
         ExtGStateUnavailable = Data.define(:name, :page, :reason)
+        # An `sh` operand that names no shading in the resources
+        # (+reason+ :missing) or one that is not a dictionary or stream
+        # with a known /ShadingType (+reason+ :unreadable). #draw_shading
+        # is not called.
+        ShadingUnavailable = Data.define(:name, :page, :reason)
 
         # ExtGState scalar entries (s8.4.5, Table 57) and the GraphicsState
         # field each one sets, with the operand classes it may have.
@@ -30,12 +35,20 @@ module Eikogram
           TK: [:text_knockout, BOOLEAN],
         }.freeze
 
+        SHADING_CLASSES = {
+          1 => Eikogram::Pdf::Model::Type::ShadingType1, 2 => Eikogram::Pdf::Model::Type::ShadingType2,
+          3 => Eikogram::Pdf::Model::Type::ShadingType3, 4 => Eikogram::Pdf::Model::Type::ShadingType4,
+          5 => Eikogram::Pdf::Model::Type::ShadingType5, 6 => Eikogram::Pdf::Model::Type::ShadingType6,
+          7 => Eikogram::Pdf::Model::Type::ShadingType7
+        }.freeze
+
         attr_reader :graphics_state, :state_stack, :warnings, :resources, :document
 
         # +resources+ is the Resources dictionary in effect for the content
         # (a Hash, a COS dictionary, or a Reference); +document+ resolves
         # indirect references in it. Both are optional: without them `gs`
-        # records an ExtGStateUnavailable warning.
+        # records an ExtGStateUnavailable warning and `sh` a
+        # ShadingUnavailable warning.
         def initialize(config: Eikogram::Pdf::Configuration.new, resources: nil, document: nil)
           @config = config
           @resources = resources
@@ -117,7 +130,25 @@ module Eikogram
 
         # ---- Hooks (subclasses override) ----
 
-        def paint_shading(_name); end
+        # `sh`: look the name up in the /Shading resources and hand the
+        # typed shading to #draw_shading with the current graphics state.
+        # A missing or unreadable shading records a ShadingUnavailable
+        # warning instead. Override either method.
+        def paint_shading(name)
+          resource_dict = dictionary(@resources) || {}
+          table = dictionary(resource_dict[:Shading]) || {}
+          return warn_shading(name, :missing) unless table.key?(name)
+
+          shading = typed_shading(resolve(table[name]))
+          return warn_shading(name, :unreadable) unless shading
+
+          draw_shading(shading, @graphics_state)
+        rescue Eikogram::Pdf::Error
+          warn_shading(name, :unreadable)
+        end
+
+        def draw_shading(_shading, _graphics_state); end
+
         def begin_compatibility; end
         def end_compatibility; end
         def glyph_width(_wx, _wy, _bounding_box = nil); end
@@ -224,10 +255,44 @@ module Eikogram
           nil
         end
 
+        def warn_shading(name, reason)
+          @warnings << ShadingUnavailable.new(name: name, page: @warning_page, reason: reason)
+          nil
+        end
+
+        # Plain-Hash entries come back unwrapped; give them the dictionary
+        # class for their /ShadingType. Typed objects pass through, and a
+        # parsed COS dictionary or stream keeps its oid, document and data.
+        def typed_shading(entry)
+          return entry if SHADING_CLASSES.values.any? { |klass| entry.is_a?(klass) }
+
+          fields = entry.is_a?(Eikogram::Pdf::Model::Cos::Dictionary) ? entry.value : entry
+          return nil unless fields.is_a?(Hash)
+
+          klass = SHADING_CLASSES[plain(fields[:ShadingType])]
+          return nil if klass.nil?
+
+          build_shading(klass, entry, fields)
+        end
+
+        def build_shading(klass, entry, fields)
+          args = entry.equal?(fields) ? {} : { oid: entry.oid, gen: entry.gen, document: entry.document }
+          if klass < Eikogram::Pdf::Model::Cos::Stream
+            args[:stream] = entry.is_a?(Eikogram::Pdf::Model::Cos::Stream) ? entry.stream : "".b
+          end
+          klass.new(fields, **args)
+        end
+
+        # +value+ with a Reference resolved against the document; Model
+        # objects stay wrapped (unlike #plain).
+        def resolve(value)
+          @document && value.is_a?(Eikogram::Pdf::Model::Reference) ? @document.resolve(value) : value
+        end
+
         # The raw Ruby value behind +value+: References resolved against
         # the document, Model objects unwrapped.
         def plain(value)
-          value = @document.resolve(value) if @document && value.is_a?(Eikogram::Pdf::Model::Reference)
+          value = resolve(value)
           value.is_a?(Eikogram::Pdf::Model::Object) ? value.value : value
         end
 
