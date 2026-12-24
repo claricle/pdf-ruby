@@ -393,3 +393,180 @@ RSpec.describe Eikogram::Pdf::Content::Processor, "#paint_shading" do
     expect(processor.drawn.first.first).to be_a(Eikogram::Pdf::Model::Type::ShadingType2)
   end
 end
+
+RSpec.describe Eikogram::Pdf::Content::Processor, "#paint_xobject" do
+  let(:recorder_class) do
+    Class.new(described_class) do
+      def events
+        @events ||= []
+      end
+
+      def path_move_to(x, y)
+        events << [:move_to, x, y, graphics_state.ctm]
+      end
+
+      def paint_path(**)
+        events << [:paint_path, graphics_state.ctm, graphics_state.clip_path.length]
+      end
+
+      def apply_extgstate(name)
+        events << [:gs, name]
+        super
+      end
+
+      def draw_image(image, graphics_state)
+        events << [:image, image, graphics_state.ctm]
+      end
+
+      def begin_transparency_group(group, graphics_state)
+        events << [:begin_group, group, graphics_state.ctm]
+      end
+
+      def end_transparency_group(group)
+        events << [:end_group, group]
+      end
+    end
+  end
+  let(:doc) { Eikogram::Pdf::Document.new }
+  let(:matrix) { Eikogram::Pdf::Model::Matrix }
+
+  def form(content, **fields)
+    stream = doc.add({ Type: :XObject, Subtype: :Form, BBox: [0, 0, 100, 100] }.merge(fields),
+                     type: Eikogram::Pdf::Model::Cos::Stream)
+    stream.stream = content
+    stream
+  end
+
+  def parsed_page(document)
+    output = StringIO.new("".b)
+    document.write(io: output)
+    Eikogram::Pdf::Document.new(io: StringIO.new(output.string)).pages.first
+  end
+
+  it "processes a Form's path operators with the form Matrix concatenated onto the CTM" do
+    fm = form("q 5 w 10 20 m 30 40 l S Q", Matrix: [2, 0, 0, 2, 50, 60])
+    processor = recorder_class.new(resources: { XObject: { Fm1: fm.ref } }, document: doc)
+    processor.process("1 0 0 1 7 0 cm /Fm1 Do 0 0 m S")
+
+    # The CTM inside the form is the one `Matrix cm` would set.
+    inner_ctm = described_class.new.process("1 0 0 1 7 0 cm 2 0 0 2 50 60 cm").graphics_state.ctm
+    expect(inner_ctm).not_to eq(matrix.translate(7, 0))
+    expect(processor.events).to eq(
+      [[:move_to, 10.0, 20.0, inner_ctm], [:paint_path, inner_ctm, 1],
+       [:move_to, 0.0, 0.0, matrix.translate(7, 0)], [:paint_path, matrix.translate(7, 0), 0]]
+    )
+    expect(processor.graphics_state.line_width).to eq(1.0)
+    expect(processor.warnings).to be_empty
+  end
+
+  it "clips to the form /BBox in form space and restores the clip afterward" do
+    fm = form("0 0 m n", BBox: [100, 80, 10, 20], Matrix: [1, 0, 0, 1, 5, 5])
+    seen = nil
+    processor = recorder_class.new(resources: { XObject: { Fm1: fm.ref } }, document: doc)
+    processor.define_singleton_method(:path_end) { seen = graphics_state.clip_path }
+    processor.process("0 0 10 10 re W n /Fm1 Do")
+
+    expect(seen.length).to eq(2)
+    expect(seen.last).to eq(path: [["re", [10, 20, 90, 60], matrix.translate(5, 5)]], rule: :nonzero)
+    expect(processor.graphics_state.clip_path).to eq(seen.first(1))
+  end
+
+  it "uses the form's /Resources and falls back to the parent's" do
+    inner = form("/Own gs", Resources: { ExtGState: { Own: { LW: 3 } } })
+    plain = form("/Parent gs")
+    resources = { XObject: { A: inner.ref, B: plain.ref }, ExtGState: { Parent: { LW: 9 } } }
+    processor = recorder_class.new(resources: resources, document: doc).process("/A Do /B Do /Own gs")
+
+    expect(processor.events).to eq([%i[gs Own], %i[gs Parent], %i[gs Own]])
+    expect(processor.warnings).to eq(
+      [described_class::ExtGStateUnavailable.new(name: :Own, page: nil, reason: :missing)]
+    )
+  end
+
+  it "fires the transparency group hooks with isolated, knockout and the colour space" do
+    group = doc.add({ Type: :Group, S: :Transparency, I: true, K: false, CS: :DeviceRGB })
+    fm = form("0 0 m S", Group: group.ref, Matrix: [1, 0, 0, 1, 3, 4])
+    processor = recorder_class.new(resources: { XObject: { G: fm.ref } }, document: doc).process("/G Do")
+
+    expected = described_class::TransparencyGroup.new(isolated: true, knockout: false, color_space: :DeviceRGB)
+    expect(processor.events.map(&:first)).to eq(%i[begin_group move_to paint_path end_group])
+    expect(processor.events.first).to eq([:begin_group, expected, matrix.translate(3, 4)])
+    expect(processor.events.last).to eq([:end_group, expected])
+  end
+
+  it "reports knockout from /K and skips the group hooks for a non-transparency group" do
+    knockout = form("", Group: { S: :Transparency, K: true })
+    other = form("", Group: { S: :Other, I: true })
+    processor = recorder_class.new(resources: { XObject: { K: knockout.ref, O: other.ref } }, document: doc)
+    processor.process("/K Do /O Do")
+
+    group = described_class::TransparencyGroup.new(isolated: false, knockout: true, color_space: nil)
+    expect(processor.events).to eq([[:begin_group, group, matrix.identity], [:end_group, group]])
+  end
+
+  it "hands an Image XObject to draw_image with the current graphics state" do
+    image = doc.add({ Type: :XObject, Subtype: :Image, Width: 1, Height: 1 },
+                    type: Eikogram::Pdf::Model::Cos::Stream)
+    processor = recorder_class.new(resources: { XObject: { Im1: image.ref } }, document: doc)
+    processor.process("100 0 0 50 0 0 cm /Im1 Do")
+
+    expect(processor.events).to eq([[:image, image, matrix.new(100, 0, 0, 50, 0, 0)]])
+  end
+
+  it "records warnings for missing and unreadable XObjects" do
+    resources = { XObject: { PS: { Subtype: :PS }, N: 5, R: Eikogram::Pdf::Model::Reference.new(900) } }
+    processor = recorder_class.new(resources: resources, document: doc).process("/Gone Do /PS Do /N Do /R Do", page: 2)
+
+    expect(processor.warnings.map { |w| [w.name, w.page, w.reason] }).to eq(
+      [[:Gone, 2, :missing], [:PS, 2, :unreadable], [:N, 2, :unreadable], [:R, 2, :unreadable]]
+    )
+    expect(recorder_class.new.process("/X Do").warnings.map(&:reason)).to eq([:missing])
+  end
+
+  it "raises FormRecursionError for a form that references itself, without overflowing the stack" do
+    fm = form("/Self Do")
+    fm[:Resources] = { XObject: { Self: fm.ref } }
+    doc.pages.add[:Resources] = { XObject: { Self: fm.ref } }
+    page = parsed_page(doc)
+    processor = recorder_class.new(resources: page.resources, document: page.document)
+
+    expect { processor.process("/Self Do") }.to raise_error(Eikogram::Pdf::FormRecursionError, /invokes itself/) { |e|
+      expect([e.oid, e.gen]).to eq([fm.oid, 0])
+      expect(e.depth_limit).to eq(32)
+    }
+  end
+
+  it "raises FormRecursionError for an unnumbered form that invokes itself" do
+    fm = Eikogram::Pdf::Model::Cos::Stream.new({ Subtype: :Form }, stream: "/Me Do")
+    fm[:Resources] = { XObject: { Me: fm } }
+    expect { described_class.new(resources: fm[:Resources]).process("/Me Do") }
+      .to raise_error(Eikogram::Pdf::FormRecursionError) { |e| expect(e.oid).to be_nil }
+  end
+
+  it "raises FormRecursionError past the configured depth limit" do
+    deepest = form("0 0 m S")
+    middle = form("/C Do", Resources: { XObject: { C: deepest.ref } })
+    top = form("/B Do", Resources: { XObject: { B: middle.ref } })
+    resources = { XObject: { A: top.ref } }
+    config = Eikogram::Pdf::Configuration.new("content.max_form_depth" => 2)
+
+    expect { described_class.new(config: config, resources: resources, document: doc).process("/A Do") }
+      .to raise_error(Eikogram::Pdf::FormRecursionError, /deeper than 2/) { |e|
+        expect([e.oid, e.depth_limit]).to eq([deepest.oid, 2])
+      }
+    config3 = Eikogram::Pdf::Configuration.new("content.max_form_depth" => 3)
+    expect { described_class.new(config: config3, resources: resources, document: doc).process("/A Do") }
+      .not_to raise_error
+  end
+
+  it "counts form content toward the aggregate decoded byte limit" do
+    leaf = form("0 0 m S " * 4)
+    fan = form("/L Do " * 4, Resources: { XObject: { L: leaf.ref } })
+    resources = { XObject: { F: fan.ref } }
+    config = Eikogram::Pdf::Configuration.new("filter.max_decoded_bytes" => 120)
+
+    expect { described_class.new(config: config, resources: resources, document: doc).process("/F Do") }
+      .to raise_error(Eikogram::Pdf::FilterError, /decoded byte limit exceeded \(120\)/)
+    expect { described_class.new(resources: resources, document: doc).process("/F Do") }.not_to raise_error
+  end
+end

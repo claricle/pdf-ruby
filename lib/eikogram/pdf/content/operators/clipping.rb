@@ -28,6 +28,10 @@ module Eikogram
           class << self
             def name; "Do"; end
 
+            def invoke(processor, name)
+              processor.paint_xobject(name)
+            end
+
             def serialize(_serializer, name)
               "/#{name} Do\n"
             end

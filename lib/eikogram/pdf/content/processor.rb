@@ -20,6 +20,13 @@ module Eikogram
         # with a known /ShadingType (+reason+ :unreadable). #draw_shading
         # is not called.
         ShadingUnavailable = Data.define(:name, :page, :reason)
+        # A `Do` operand that names no XObject in the resources (+reason+
+        # :missing), or one that is not an Image or Form XObject or whose
+        # form content cannot be decoded (+reason+ :unreadable).
+        XObjectUnavailable = Data.define(:name, :page, :reason)
+        # The /Group of a Form XObject with /S /Transparency (s11.6.6):
+        # /I, /K (false when absent) and /CS (nil when absent).
+        TransparencyGroup = Data.define(:isolated, :knockout, :color_space)
 
         # ExtGState scalar entries (s8.4.5, Table 57) and the GraphicsState
         # field each one sets, with the operand classes it may have.
@@ -61,26 +68,22 @@ module Eikogram
           @pending_clip = nil
           @warnings = []
           @operand_ranges = {}
+          # Identities of the Form XObjects being drawn, outermost first.
+          @form_stack = []
+          # Content bytes walked so far, charged against
+          # "filter.max_decoded_bytes" as forms are entered.
+          @content_bytes = 0
         end
 
         # Feed +bytes+ (or IO) through the parser, invoking each
         # operator against this processor. Returns self, including accumulated
         # warnings. Page is optional caller-supplied context; offsets are byte
-        # positions in the input stream.
+        # positions in the input stream (or in the Form XObject being drawn).
         def process(io_or_string, page: nil)
           @warning_page = page
-          parser = Parser.parse(io_or_string, config: @config)
-          parser.each_invocation do |op_class, operands|
-            if op_class.is_a?(Operator::Unknown)
-              @warnings << UnsupportedOperator.new(operator: op_class.name, page: page, offset: op_class.offset)
-              next
-            end
-
-            check_operand_count(op_class, operands, parser.tokenizer.pos)
-            track_path(op_class.name, operands)
-            op_class.invoke(self, *operands)
-            finish_path if %w[S s f F f* B B* b b* n].include?(op_class.name)
-          end
+          @form_stack = []
+          @content_bytes = io_or_string.is_a?(String) ? io_or_string.bytesize : 0
+          walk(io_or_string)
           self
         end
 
@@ -149,6 +152,34 @@ module Eikogram
 
         def draw_shading(_shading, _graphics_state); end
 
+        # `Do`: look the name up in the /XObject resources. An Image goes
+        # to #draw_image with the current graphics state. A Form is drawn
+        # in place (s8.10.1): the graphics state is saved, /Matrix is
+        # concatenated onto the CTM, the clip is intersected with /BBox,
+        # the form's /Resources (or else the current ones) take effect and
+        # its content stream is processed; then everything is restored. A
+        # /Group /S /Transparency form is bracketed by
+        # #begin_transparency_group and #end_transparency_group.
+        #
+        # A missing or unreadable XObject records an XObjectUnavailable
+        # warning. A form that invokes itself, or forms nested deeper than
+        # "content.max_form_depth", raise FormRecursionError; form content
+        # counts toward "filter.max_decoded_bytes" with the page's own.
+        def paint_xobject(name)
+          xobject, fields = lookup_xobject(name)
+          return unless xobject
+
+          case plain(fields[:Subtype])
+          when :Image then draw_image(xobject, @graphics_state)
+          when :Form then paint_form(name, xobject, fields)
+          else warn_xobject(name, :unreadable)
+          end
+        end
+
+        def draw_image(_image, _graphics_state); end
+        def begin_transparency_group(_group, _graphics_state); end
+        def end_transparency_group(_group); end
+
         def begin_compatibility; end
         def end_compatibility; end
         def glyph_width(_wx, _wy, _bounding_box = nil); end
@@ -190,6 +221,149 @@ module Eikogram
         def inline_image(_image); end
 
         private
+
+        def walk(io_or_string)
+          parser = Parser.parse(io_or_string, config: @config)
+          parser.each_invocation do |op_class, operands|
+            if op_class.is_a?(Operator::Unknown)
+              @warnings << UnsupportedOperator.new(operator: op_class.name, page: @warning_page,
+                                                   offset: op_class.offset)
+              next
+            end
+
+            check_operand_count(op_class, operands, parser.tokenizer.pos)
+            track_path(op_class.name, operands)
+            op_class.invoke(self, *operands)
+            finish_path if %w[S s f F f* B B* b b* n].include?(op_class.name)
+          end
+        end
+
+        # [xobject, its fields Hash], or nil after recording a warning.
+        def lookup_xobject(name)
+          resource_dict = dictionary(@resources) || {}
+          table = dictionary(resource_dict[:XObject]) || {}
+          return warn_xobject(name, :missing) unless table.key?(name)
+
+          xobject = resolve(table[name])
+          fields = dictionary(xobject)
+          return warn_xobject(name, :unreadable) unless fields
+
+          [xobject, fields]
+        rescue Eikogram::Pdf::Error
+          warn_xobject(name, :unreadable)
+        end
+
+        def paint_form(name, form, fields)
+          identity = form_identity(form)
+          guard_form_recursion(identity)
+          content = form_content(form)
+          return warn_xobject(name, :unreadable) unless content
+
+          charge_content_bytes(content.bytesize)
+          draw_form(identity, fields, content)
+        end
+
+        def draw_form(identity, fields, content)
+          saved = [@graphics_state, @state_stack, @current_path, @pending_clip, @resources]
+          @form_stack.push(identity)
+          begin
+            @state_stack = []
+            @current_path = []
+            @pending_clip = nil
+            @resources = fields[:Resources] || @resources
+            update_graphics_state(ctm: form_matrix(fields[:Matrix]) * @graphics_state.ctm)
+            clip_to_bbox(fields[:BBox])
+            group = transparency_group(fields[:Group])
+            begin_transparency_group(group, @graphics_state) if group
+            walk(content)
+            end_transparency_group(group) if group
+          ensure
+            @form_stack.pop
+            @graphics_state, @state_stack, @current_path, @pending_clip, @resources = saved
+          end
+        end
+
+        # [oid, gen] for an indirect form, else [nil, nil, object_id] so a
+        # direct form is still recognised when it recurs.
+        def form_identity(form)
+          oid = form.is_a?(Eikogram::Pdf::Model::Object) ? form.oid.to_i : 0
+          oid.positive? ? [oid, form.gen.to_i].freeze : [nil, nil, form.object_id].freeze
+        end
+
+        def guard_form_recursion(identity)
+          limit = @config["content.max_form_depth"]
+          oid, gen = identity
+          if @form_stack.include?(identity)
+            raise Eikogram::Pdf::FormRecursionError.new(
+              "Form XObject #{oid.inspect} #{gen.inspect} R invokes itself", oid: oid, gen: gen, depth_limit: limit
+            )
+          end
+          return if @form_stack.length < limit
+
+          raise Eikogram::Pdf::FormRecursionError.new(
+            "Form XObjects nest deeper than #{limit}", oid: oid, gen: gen, depth_limit: limit
+          )
+        end
+
+        # Decoded content bytes, "" for a form given as a plain Hash, or
+        # nil when the stream cannot be decoded.
+        def form_content(form)
+          form.is_a?(Eikogram::Pdf::Model::Cos::Stream) ? form.decoded_stream : "".b
+        rescue Eikogram::Pdf::Error
+          nil
+        end
+
+        # The aggregate content limit Page#decoded_content applies to the
+        # page's streams, extended over every form drawn.
+        def charge_content_bytes(count)
+          limit = @config["filter.max_decoded_bytes"]
+          return unless limit.is_a?(Integer)
+
+          @content_bytes += count
+          return if @content_bytes <= limit
+
+          raise Eikogram::Pdf::FilterError, "Content decoded byte limit exceeded (#{limit}) drawing Form XObjects"
+        end
+
+        def form_matrix(value)
+          numbers = numeric_array(value, 6)
+          numbers ? Eikogram::Pdf::Model::Matrix.new(*numbers.map(&:to_f)) : Eikogram::Pdf::Model::Matrix.identity
+        end
+
+        # Intersect the clip with /BBox, a rectangle in form space.
+        def clip_to_bbox(value)
+          box = numeric_array(value, 4)
+          return unless box
+
+          x0, x1 = [box[0], box[2]].minmax
+          y0, y1 = [box[1], box[3]].minmax
+          path = [["re", [x0, y0, x1 - x0, y1 - y0].freeze, @graphics_state.ctm].freeze].freeze
+          intersection = { path: path, rule: :nonzero }.freeze
+          update_graphics_state(clip_path: (@graphics_state.clip_path + [intersection]).freeze)
+        end
+
+        def transparency_group(value)
+          group = dictionary(value)
+          return nil unless group && plain(group[:S]) == :Transparency
+
+          TransparencyGroup.new(isolated: plain(group[:I]) == true, knockout: plain(group[:K]) == true,
+                                color_space: plain(group[:CS]))
+        end
+
+        # The plain numbers of +value+ when it is an array of +length+
+        # numbers, else nil.
+        def numeric_array(value, length)
+          array = plain(value)
+          return nil unless array.is_a?(Array) && array.length == length
+
+          numbers = array.map { |n| plain(n) }
+          numbers.all?(Numeric) ? numbers : nil
+        end
+
+        def warn_xobject(name, reason)
+          @warnings << XObjectUnavailable.new(name: name, page: @warning_page, reason: reason)
+          nil
+        end
 
         def apply_extgstate_params(params)
           overrides = {}

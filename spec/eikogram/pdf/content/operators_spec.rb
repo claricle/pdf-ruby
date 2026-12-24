@@ -104,12 +104,13 @@ RSpec.describe "operator invoke hooks" do
   end
 end
 
-RSpec.describe "shading, compatibility and Type 3 operators" do
+RSpec.describe "shading, XObject, compatibility and Type 3 operators" do
   let(:processor) { Eikogram::Pdf::Content::Processor.new }
   let(:serializer) { Eikogram::Pdf::Serializer.new }
 
   [
     ["sh", [:Sh1], :paint_shading, [:Sh1], "/Sh1 sh\n"],
+    ["Do", [:Fm1], :paint_xobject, [:Fm1], "/Fm1 Do\n"],
     ["BX", [], :begin_compatibility, [], "BX\n"],
     ["EX", [], :end_compatibility, [], "EX\n"],
     ["d0", [500, 0], :glyph_width, [500, 0], "500 0 d0\n"],
