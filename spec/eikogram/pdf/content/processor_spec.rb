@@ -2,6 +2,7 @@
 
 require "spec_helper"
 require "stringio"
+require "open3"
 
 RSpec.describe Eikogram::Pdf::Content::Parser do
   def invocations(src)
@@ -541,6 +542,24 @@ RSpec.describe Eikogram::Pdf::Content::Processor, "#paint_xobject" do
     fm[:Resources] = { XObject: { Me: fm } }
     expect { described_class.new(resources: fm[:Resources]).process("/Me Do") }
       .to raise_error(Eikogram::Pdf::FormRecursionError) { |e| expect(e.oid).to be_nil }
+  end
+
+  it "raises FormRecursionError in a fresh process where nothing has loaded error.rb yet" do
+    script = <<~RUBY
+      require "eikogram/pdf"
+      fm = Eikogram::Pdf::Model::Cos::Stream.new({ Subtype: :Form }, stream: "/Me Do")
+      fm[:Resources] = { XObject: { Me: fm } }
+      begin
+        Eikogram::Pdf::Content::Processor.new(resources: fm[:Resources]).process("/Me Do")
+      rescue StandardError => e
+        print e.class.name
+      end
+    RUBY
+    lib = File.expand_path("../../../../lib", __dir__)
+    out, status = Open3.capture2(RbConfig.ruby, "-I", lib, "-e", script)
+
+    expect(status.success?).to be(true)
+    expect(out).to eq("Eikogram::Pdf::FormRecursionError")
   end
 
   it "raises FormRecursionError past the configured depth limit" do
