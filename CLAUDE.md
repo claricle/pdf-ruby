@@ -129,8 +129,7 @@ map to `Model::Type::*` classes (only the two single-row OPI alias
 wrappers remain, deliberately). Every commit goes through
 PR + CI; the CHANGELOG records each release.
 
-Known depth gaps: CFF/OTF font subsetting (only TrueType subsets),
-veraPDF cross-check for PDF/A output. The original plan files live
+Known depth gap: veraPDF cross-check for PDF/A output. The original plan files live
 in `TODO.general-rels/` (~157 entries, mostly landed).
 
 `docs/USAGE.md` is the verified cookbook — `spec/eikogram/pdf/usage_doc_spec.rb`

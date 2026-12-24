@@ -8,6 +8,35 @@ require "stringio"
 # cookbook cannot silently drift from the real API.
 RSpec.describe "docs/USAGE.md cookbook" do
   let(:dir) { Dir.mktmpdir }
+  let(:counter_class) do
+    Class.new(Eikogram::Pdf::Content::Processor) do
+      attr_reader :alphas, :forms, :groups, :images
+
+      def initialize(**)
+        super
+        @alphas = []
+        @forms = @groups = @images = 0
+      end
+
+      def paint_xobject(name)
+        @forms += 1
+        super
+      end
+
+      def draw_image(_image, _graphics_state)
+        @images += 1
+        @forms -= 1
+      end
+
+      def begin_transparency_group(_group, _graphics_state)
+        @groups += 1
+      end
+
+      def paint_path(**)
+        @alphas << graphics_state.fill_alpha
+      end
+    end
+  end
 
   def tmp(name)
     File.join(dir, name)
@@ -179,6 +208,22 @@ RSpec.describe "docs/USAGE.md cookbook" do
     end
     expect(spaces).to eq(["CS0 DeviceRGB components=3 pages=[0]"])
     expect(xobjects).to eq(["Image 4x2 pages=[0]"])
+  end
+
+  it "walking content with a Processor (gs, sh, Do)" do
+    doc = Eikogram::Pdf::Document.new
+    form = doc.add({ Type: :XObject, Subtype: :Form, BBox: [0, 0, 10, 10],
+                     Group: { S: :Transparency, I: true } },
+                   type: Eikogram::Pdf::Model::Cos::Stream)
+    form.stream = "0 0 10 10 re f"
+    resources = { ExtGState: { Half: { ca: 0.5 } }, XObject: { Fm1: form.ref } }
+
+    counter = counter_class.new(resources: resources, document: doc)
+    counter.process("/Half gs 0 0 5 5 re f /Fm1 Do")
+    expect(counter.alphas).to eq([0.5, 0.5])
+    expect(counter.forms).to eq(1)
+    expect(counter.groups).to eq(1)
+    expect(counter.warnings).to be_empty
   end
 
   it "encryption" do
