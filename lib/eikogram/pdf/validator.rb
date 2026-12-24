@@ -58,7 +58,8 @@ module Eikogram
           count = 0
           document.pages.each do |page|
             count += 1
-            unless page.value[:MediaBox]
+            media_box = page.is_a?(Model::Type::Page) ? page.media_box : page.value[:MediaBox]
+            unless media_box
               errors << "Page #{page.oid} has no /MediaBox"
             end
           end
