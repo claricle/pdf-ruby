@@ -106,6 +106,7 @@ RSpec.describe "Eikogram::Pdf context architecture" do
     Eikogram::Pdf::Validator.validate(document)
     Eikogram::Pdf::Layout::Style.new(:title)
     Eikogram::Pdf::Writer.write(document, StringIO.new)
+    document.info.title = "Warm"
     document.metadata.title
     document.info.producer
     document.metadata.to_xmp
