@@ -125,4 +125,11 @@ RSpec.describe "Writer determinism" do
     b = Eikogram::Pdf.parse(write(build_document)).trailer[:ID]
     expect(a).to eq(b)
   end
+
+  it "parses and rewrites one fixture to identical bytes" do
+    fixture = write(build_document)
+    first = write(Eikogram::Pdf.parse(fixture))
+    second = write(Eikogram::Pdf.parse(fixture))
+    expect(second).to eq(first)
+  end
 end
