@@ -21,6 +21,16 @@ All notable changes to the eikogram-pdf gem will be documented in this file.
 * `Task::ColorSpaceInventory` and `Task::XObjectInventory` list the colour
   spaces and Image/Form XObjects reachable from page resources, and
   `eikogram-pdf resources INPUT` prints them; documented in `docs/USAGE.md`.
+* `Content::Processor` handles `Do`: a Form XObject's content runs in place
+  with its `/Matrix` concatenated onto the CTM, the clip intersected with its
+  `/BBox` and its own `/Resources` (else the parent's), then the state is
+  restored. A `/Group /S /Transparency` form is bracketed by the new
+  `begin_transparency_group` / `end_transparency_group` hooks
+  (`TransparencyGroup` carries `/I`, `/K`, `/CS`); an Image XObject goes to
+  the new `draw_image` hook. A missing or unreadable XObject records an
+  `XObjectUnavailable` warning. Nesting past `"content.max_form_depth"`
+  (default 32) or a form that invokes itself raises
+  `Eikogram::Pdf::FormRecursionError` with the form's `oid` and `gen`.
 
 * `Content::Processor` applies `gs`: the named ExtGState's entries (`CA`,
   `ca`, `BM`, `SMask`, `LW`, `LC`, `LJ`, `ML`, `D`, `AIS`, `TK`, `Font`) merge
