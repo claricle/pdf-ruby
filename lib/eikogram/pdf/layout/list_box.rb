@@ -6,9 +6,9 @@ module Eikogram
       # Roman numeral converter. Extracted as a standalone helper so
       # +ListBox+ and +PageLabel+ (model layer) can share it.
       class RomanNumeral
-        MAPPINGS = [[1000, "M"], [900, "CM"], [500, "D"], [400, "CD"],
-                    [100, "C"], [90, "XC"], [50, "L"], [40, "XL"],
-                    [10, "X"], [9, "IX"], [5, "V"], [4, "IV"], [1, "I"]].freeze
+        MAPPINGS = Ractor.make_shareable([[1000, "M"], [900, "CM"], [500, "D"], [400, "CD"],
+                                          [100, "C"], [90, "XC"], [50, "L"], [40, "XL"],
+                                          [10, "X"], [9, "IX"], [5, "V"], [4, "IV"], [1, "I"]])
 
         def self.convert(n)
           return "0" if n <= 0
@@ -29,17 +29,19 @@ module Eikogram
       class ListBox < Box
         attr_reader :items, :marker_type
 
-        MARKERS = {
-          bullet: "•",
-          disc: "•",
-          circle: "○",
-          square: "▪",
-          decimal: ->(i) { "#{i + 1}." },
-          lower_alpha: ->(i) { "#{('a'.ord + i).chr}." },
-          upper_alpha: ->(i) { "#{('A'.ord + i).chr}." },
-          lower_roman: ->(i) { "#{RomanNumeral.convert(i + 1).downcase}." },
-          upper_roman: ->(i) { "#{RomanNumeral.convert(i + 1)}." },
-        }.freeze
+        MARKERS = Ractor.make_shareable(
+          {
+            bullet: "•",
+            disc: "•",
+            circle: "○",
+            square: "▪",
+            decimal: ->(i) { "#{i + 1}." },
+            lower_alpha: ->(i) { "#{('a'.ord + i).chr}." },
+            upper_alpha: ->(i) { "#{('A'.ord + i).chr}." },
+            lower_roman: ->(i) { "#{RomanNumeral.convert(i + 1).downcase}." },
+            upper_roman: ->(i) { "#{RomanNumeral.convert(i + 1)}." },
+          }
+        )
 
         def initialize(items:, marker_type: :bullet, **)
           super(**)

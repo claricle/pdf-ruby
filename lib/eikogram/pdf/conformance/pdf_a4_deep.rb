@@ -12,7 +12,7 @@ module Eikogram
       module PdfA4Deep
         module_function
 
-        RULESET = RuleSet.new("PDF/A-4-deep").tap do |rs|
+        RULESET = RuleSet.build("PDF/A-4-deep") do |rs|
           rs.register(Rule.new(
                         id: "a4deep-1",
                         description: "PDF/A-4 requires XMP /Metadata stream",

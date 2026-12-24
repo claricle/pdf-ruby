@@ -7,7 +7,7 @@ module Eikogram
       module PdfA
         module_function
 
-        SHARED = RuleSet.new("PDF/A-shared").tap do |rs|
+        SHARED = RuleSet.build("PDF/A-shared") do |rs|
           rs.register(Rule.new(
                         id: "6.1-1", description: "Encryption prohibited",
                         severity: :error, spec_clause: "ISO 19005-1 6.1",
@@ -83,7 +83,7 @@ module Eikogram
         # Deep preflight rules common to all PDF/A levels. Each is a
         # categorical ban: JavaScript, PS XObjects, non-A-3 embedded
         # files, and unencoded text operators.
-        PREFLIGHT_DEEP = RuleSet.new("PDF/A-preflight").tap do |rs|
+        PREFLIGHT_DEEP = RuleSet.build("PDF/A-preflight") do |rs|
           rs.register(Rule.new(
                         id: "preflight-1",
                         description: "JavaScript is forbidden",
@@ -172,7 +172,7 @@ module Eikogram
 
         # Embeds files forbidden in PDF/A-1 and PDF/A-2 (only A-3
         # permits them).
-        PREFLIGHT_NO_EMBED = RuleSet.new("PDF/A-no-embedded").tap do |rs|
+        PREFLIGHT_NO_EMBED = RuleSet.build("PDF/A-no-embedded") do |rs|
           rs.register(Rule.new(
                         id: "preflight-3-a1a2",
                         description: "EmbeddedFile streams are forbidden in PDF/A-1 and A-2",
@@ -196,7 +196,7 @@ module Eikogram
                       ))
         end
 
-        A1_SPECIFIC = RuleSet.new("PDF/A-1-specific").tap do |rs|
+        A1_SPECIFIC = RuleSet.build("PDF/A-1-specific") do |rs|
           rs.register(Rule.new(
                         id: "a1-1", description: "JPEG2000 not allowed in A-1",
                         severity: :error, spec_clause: "ISO 19005-1 6.2.4",
@@ -260,7 +260,7 @@ module Eikogram
                       ))
         end
 
-        A2_SPECIFIC = RuleSet.new("PDF/A-2-specific").tap do |rs|
+        A2_SPECIFIC = RuleSet.build("PDF/A-2-specific") do |rs|
           rs.register(Rule.new(
                         id: "a2-1", description: "PostScript XObjects prohibited",
                         severity: :warning, spec_clause: "ISO 19005-2 6.2.4",
@@ -304,7 +304,7 @@ module Eikogram
                       ))
         end
 
-        A3_SPECIFIC = RuleSet.new("PDF/A-3-specific").tap do |rs|
+        A3_SPECIFIC = RuleSet.build("PDF/A-3-specific") do |rs|
           rs.register(Rule.new(
                         id: "a3-1", description: "Filespecs must have AFRelationship",
                         severity: :error, spec_clause: "ISO 19005-3 6.2",
@@ -324,7 +324,7 @@ module Eikogram
                       ))
         end
 
-        A4_SPECIFIC = RuleSet.new("PDF/A-4-specific").tap do |rs|
+        A4_SPECIFIC = RuleSet.build("PDF/A-4-specific") do |rs|
           rs.register(Rule.new(
                         id: "a4-1", description: "PDF 2.0 required",
                         severity: :error, spec_clause: "ISO 19005-4 6.1",
@@ -399,27 +399,27 @@ module Eikogram
                       ))
         end
 
-        A1 = RuleSet.new("PDF/A-1").tap do |rs|
+        A1 = RuleSet.build("PDF/A-1") do |rs|
           SHARED.rules.each { |r| rs.register(r) }
           A1_SPECIFIC.rules.each { |r| rs.register(r) }
           PREFLIGHT_DEEP.rules.each { |r| rs.register(r) }
           PREFLIGHT_NO_EMBED.rules.each { |r| rs.register(r) }
         end
 
-        A2 = RuleSet.new("PDF/A-2").tap do |rs|
+        A2 = RuleSet.build("PDF/A-2") do |rs|
           SHARED.rules.each { |r| rs.register(r) }
           A2_SPECIFIC.rules.each { |r| rs.register(r) }
           PREFLIGHT_DEEP.rules.each { |r| rs.register(r) }
           PREFLIGHT_NO_EMBED.rules.each { |r| rs.register(r) }
         end
 
-        A3 = RuleSet.new("PDF/A-3").tap do |rs|
+        A3 = RuleSet.build("PDF/A-3") do |rs|
           SHARED.rules.each { |r| rs.register(r) }
           A3_SPECIFIC.rules.each { |r| rs.register(r) }
           PREFLIGHT_DEEP.rules.each { |r| rs.register(r) }
         end
 
-        A4 = RuleSet.new("PDF/A-4").tap do |rs|
+        A4 = RuleSet.build("PDF/A-4") do |rs|
           SHARED.rules.each { |r| rs.register(r) }
           A4_SPECIFIC.rules.each { |r| rs.register(r) }
           PREFLIGHT_DEEP.rules.each { |r| rs.register(r) }

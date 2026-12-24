@@ -6,14 +6,16 @@ module Eikogram
     # by family name + style. Eliminates the need for external font-finding
     # libraries like fontisan.
     class FontResolver
-      DEFAULT_SEARCH_PATHS = [
-        "/System/Library/Fonts",
-        "/Library/Fonts",
-        File.expand_path("~/Library/Fonts"),
-        "/usr/share/fonts",
-        File.expand_path("~/.local/share/fonts"),
-        "/usr/local/share/fonts",
-      ].freeze
+      DEFAULT_SEARCH_PATHS = Ractor.make_shareable(
+        [
+          "/System/Library/Fonts",
+          "/Library/Fonts",
+          File.expand_path("~/Library/Fonts"),
+          "/usr/share/fonts",
+          File.expand_path("~/.local/share/fonts"),
+          "/usr/local/share/fonts",
+        ]
+      )
 
       FontInfo = Struct.new(:path, :family, :style, :ps_name, keyword_init: true)
 

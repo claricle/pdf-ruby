@@ -49,6 +49,21 @@ All notable changes to the eikogram-pdf gem will be documented in this file.
   all live in the context.
 * Byte constants built with `.b` (`PdfConstants`, `Cos::NameEncoding`,
   `Cos::StringEncoding`) are frozen, so they are shareable across Ractors.
+* The deep Ractor audit (#178): the built-in conformance profiles
+  (`Conformance::PdfA`, `PdfX`, `PdfVT`, `Pades`, `PdfUA`, `PdfUA2Deep`,
+  `PdfUATaggingDeep`, `PdfA4Deep`, `Pdf2AF`, `TaggedPdf`, `Ltv`) are built
+  with `Conformance::RuleSet.build`, which makes them shareable global
+  read-only rule sets, so a worker Ractor can list the profiles and validate
+  against them; the layout, font, content-processing, encryption and
+  comparison tables (`Layout::Style::PRESETS`, `PageStyle::PAGE_SIZES`,
+  `ListBox::MARKERS`, `RomanNumeral::MAPPINGS`, `Hyphenation::PATTERNS_EN`,
+  `Font::Encoding::StandardEncoding`, `FontLoader::VariantFromName::BASE_MAP`,
+  `FontResolver::DEFAULT_SEARCH_PATHS`, `Content::Processor::EXTGSTATE_SCALARS`,
+  `Encryption::V4_AESV2_FILTERS`, `Compare::Report::EMPTY_DIFF`,
+  `Color::DefaultProfile::SRGB_SIGNATURE`) are `Ractor.make_shareable`; the
+  `Document::Metadata`, `Document::Info` and `Layout::Style` accessors are
+  plain methods (a `define_method` closure cannot be called from a worker
+  Ractor).
 * Serialize finite floats as plain decimal PDF numbers, preserving their
   values without exponent notation in coordinates, transforms and curve
   controls.

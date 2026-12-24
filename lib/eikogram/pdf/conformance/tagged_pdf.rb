@@ -23,7 +23,7 @@ module Eikogram
 
         module_function
 
-        RULESET = RuleSet.new("TaggedPDF").tap do |rs|
+        RULESET = RuleSet.build("TaggedPDF") do |rs|
           rs.register(Rule.new(
                         id: "tag-1",
                         description: "/MarkInfo /Marked must be true",

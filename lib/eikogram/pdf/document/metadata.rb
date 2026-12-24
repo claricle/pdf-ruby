@@ -4,19 +4,42 @@ module Eikogram
   module Pdf
     class Document
       class Metadata
-        STANDARD_FIELDS = %i[Title Author Subject Keywords Creator
-                             Producer CreationDate ModDate Trapped].freeze
-
         attr_reader :document
 
         def initialize(document)
           @document = document
         end
 
-        STANDARD_FIELDS.each do |field|
-          define_method(field.downcase) { read_field(field) }
-          define_method("#{field.downcase}=") { |v| write_field(field, v) }
-        end
+        # The Info fields are plain methods on purpose. A method defined by
+        # `define_method` carries the defining block as an unshareable Proc,
+        # and Ruby refuses to call it from a worker Ractor ("defined with an
+        # un-shareable Proc in a different Ractor").
+        def title; read_field(:Title); end
+        def title=(value); write_field(:Title, value); end
+
+        def author; read_field(:Author); end
+        def author=(value); write_field(:Author, value); end
+
+        def subject; read_field(:Subject); end
+        def subject=(value); write_field(:Subject, value); end
+
+        def keywords; read_field(:Keywords); end
+        def keywords=(value); write_field(:Keywords, value); end
+
+        def creator; read_field(:Creator); end
+        def creator=(value); write_field(:Creator, value); end
+
+        def producer; read_field(:Producer); end
+        def producer=(value); write_field(:Producer, value); end
+
+        def creation_date; read_field(:CreationDate); end
+        def creation_date=(value); write_field(:CreationDate, value); end
+
+        def mod_date; read_field(:ModDate); end
+        def mod_date=(value); write_field(:ModDate, value); end
+
+        def trapped; read_field(:Trapped); end
+        def trapped=(value); write_field(:Trapped, value); end
 
         def [](field)
           read_field(field)

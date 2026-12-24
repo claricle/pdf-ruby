@@ -14,7 +14,7 @@ module Eikogram
       module PdfUATaggingDeep
         module_function
 
-        RULESET = RuleSet.new("PDF/UA-tagging-deep").tap do |rs|
+        RULESET = RuleSet.build("PDF/UA-tagging-deep") do |rs|
           rs.register(Rule.new(
                         id: "tag-deep-1",
                         description: "List /L must have /LI children",

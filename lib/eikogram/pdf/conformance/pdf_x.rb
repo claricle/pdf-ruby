@@ -38,7 +38,7 @@ module Eikogram
           end
         end
 
-        SHARED = RuleSet.new("PDF/X-shared").tap do |rs| # rubocop:disable Metrics/BlockLength
+        SHARED = RuleSet.build("PDF/X-shared") do |rs| # rubocop:disable Metrics/BlockLength
           rs.register(Rule.new(
                         id: "px-1",
                         description: "Output intent required",
@@ -186,7 +186,7 @@ module Eikogram
         end
 
         # X-1a: strictest — CMYK + spot only
-        X1A = RuleSet.new("PDF/X-1a").tap do |rs|
+        X1A = RuleSet.build("PDF/X-1a") do |rs|
           SHARED.rules.each { |r| rs.register(r) }
           rs.register(Rule.new(
                         id: "x1a-1",
@@ -212,12 +212,12 @@ module Eikogram
         end
 
         # X-3: allows calibrated RGB and Lab
-        X3 = RuleSet.new("PDF/X-3").tap do |rs|
+        X3 = RuleSet.build("PDF/X-3") do |rs|
           SHARED.rules.each { |r| rs.register(r) }
         end
 
         # X-4: allows transparency and layers
-        X4 = RuleSet.new("PDF/X-4").tap do |rs|
+        X4 = RuleSet.build("PDF/X-4") do |rs|
           SHARED.rules.each { |r| rs.register(r) }
         end
 
@@ -273,7 +273,7 @@ module Eikogram
 
         # X-6: ISO 15930-11 — PDF 2.0 based. Adds the PDF 2.0 base
         # version requirement and PDF/X-4's relaxed rules.
-        X6 = RuleSet.new("PDF/X-6").tap do |rs|
+        X6 = RuleSet.build("PDF/X-6") do |rs|
           SHARED.rules.each { |r| rs.register(r) }
           rs.register(X6_VERSION_RULE)
           rs.register(X6_OUTPUT_INTENT_RULE)

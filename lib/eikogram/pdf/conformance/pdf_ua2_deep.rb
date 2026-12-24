@@ -13,7 +13,7 @@ module Eikogram
       module PdfUA2Deep
         module_function
 
-        RULESET = RuleSet.new("PDF/UA-2-deep").tap do |rs|
+        RULESET = RuleSet.build("PDF/UA-2-deep") do |rs|
           rs.register(Rule.new(
                         id: "ua2-1",
                         description: "PDF/UA-2 requires PDF 2.0",
