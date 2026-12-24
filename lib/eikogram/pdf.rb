@@ -15,6 +15,7 @@ module Eikogram
     autoload :UnsupportedVersionError, "eikogram/pdf/error"
     autoload :ValidationError, "eikogram/pdf/error"
     autoload :ObjectReferenceError, "eikogram/pdf/error"
+    autoload :FormRecursionError, "eikogram/pdf/error"
 
     autoload :Configuration, "eikogram/pdf/configuration"
     autoload :Context, "eikogram/pdf/context"

@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "spec_helper"
+require "open3"
 
 RSpec.describe Eikogram::Pdf do
   it "exposes a version string" do
@@ -10,6 +11,19 @@ RSpec.describe Eikogram::Pdf do
   it "loads lazily without raising on the autoload tree" do
     expect { Eikogram::Pdf::VERSION }.not_to raise_error
     expect { Eikogram::Pdf::PdfConstants::HEADER_PREFIX }.not_to raise_error
+  end
+
+  it "autoloads every error class defined in error.rb from the top-level namespace" do
+    error_rb = File.expand_path("../../../lib/eikogram/pdf/error.rb", __dir__)
+    names = File.read(error_rb).scan(/^    class (\w+)/).flatten
+    script = "require 'eikogram/pdf'; " \
+             "print #{names.inspect}.reject { |n| Eikogram::Pdf.autoload?(n.to_sym) }.join(',')"
+    lib = File.expand_path("../../../lib", __dir__)
+    out, status = Open3.capture2(RbConfig.ruby, "-I", lib, "-e", script)
+
+    expect(status.success?).to be(true)
+    expect(names).to include("FormRecursionError")
+    expect(out).to eq("")
   end
 end
 

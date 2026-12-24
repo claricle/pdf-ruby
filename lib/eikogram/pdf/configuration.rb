@@ -40,6 +40,11 @@ module Eikogram
           # for trusted documents that need larger streams or pages.
           "filter.max_decoded_bytes" => 64 * 1024 * 1024,
 
+          # Maximum number of Form XObjects the content processor nests
+          # (a form drawing a form drawing a form ...). The page's own
+          # content is depth 0. Deeper nesting raises FormRecursionError.
+          "content.max_form_depth" => 32,
+
           # When true, Stream objects larger than writer.compress_min_size
           # are emitted with /Filter /FlateDecode on write. Existing
           # /Filter values are honoured (no double compression).

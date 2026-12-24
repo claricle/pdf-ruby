@@ -87,6 +87,21 @@ module Eikogram
       end
     end
 
+    # A content stream invoked a Form XObject that is already being drawn
+    # (a cycle), or nested forms deeper than +depth_limit+
+    # ("content.max_form_depth"). Carries the +oid+ / +gen+ of the form
+    # that was refused (nil for a direct, unnumbered form).
+    class FormRecursionError < Error
+      attr_reader :oid, :gen, :depth_limit
+
+      def initialize(message, oid: nil, gen: nil, depth_limit: nil)
+        @oid = oid
+        @gen = gen
+        @depth_limit = depth_limit
+        super(message)
+      end
+    end
+
     # An Arlington predicate or field-level validation rule fired.
     # Carries +field_name+, +predicate_name+, and an optional +oid+ for diagnostics.
     class ValidationError < Error
