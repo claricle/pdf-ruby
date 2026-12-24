@@ -87,6 +87,22 @@ module Eikogram
       end
     end
 
+    # Content processing descended into Form XObjects past the configured
+    # "content.max_form_depth" (+reason+ :depth), or a form invoked itself
+    # directly or through nested forms (+reason+ :cycle). Carries the
+    # +oid+ of the offending form (nil for a direct object) and the
+    # nesting +depth+ reached.
+    class XObjectNestingError < Error
+      attr_reader :oid, :depth, :reason
+
+      def initialize(message, oid: nil, depth: nil, reason: nil)
+        @oid = oid
+        @depth = depth
+        @reason = reason
+        super(message)
+      end
+    end
+
     # An Arlington predicate or field-level validation rule fired.
     # Carries +field_name+, +predicate_name+, and an optional +oid+ for diagnostics.
     class ValidationError < Error

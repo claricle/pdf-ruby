@@ -15,6 +15,17 @@ module Eikogram
         # (+reason+ :missing) or one that does not resolve to a dictionary
         # (+reason+ :unreadable).
         ExtGStateUnavailable = Data.define(:name, :page, :reason)
+        # A `Do` operand that names no XObject in the resources (+reason+
+        # :missing) or one that is not a readable stream (+reason+
+        # :unreadable, which includes a stream whose filters fail).
+        XObjectUnavailable = Data.define(:name, :page, :reason)
+        # The /Group entry of a Form XObject (s8.10.3, s11.6.6), passed to
+        # +begin_group+. +subtype+ is /S (:Transparency for a transparency
+        # group); +isolated+ and +knockout+ are /I and /K (default false);
+        # +color_space+ is /CS, or nil when absent.
+        GroupAttributes = Data.define(:subtype, :isolated, :knockout, :color_space)
+
+        DEFAULT_MAX_FORM_DEPTH = 32
 
         # ExtGState scalar entries (s8.4.5, Table 57) and the GraphicsState
         # field each one sets, with the operand classes it may have.
@@ -48,6 +59,8 @@ module Eikogram
           @pending_clip = nil
           @warnings = []
           @operand_ranges = {}
+          # Identities of the Form XObjects being processed, outermost first.
+          @form_stack = []
         end
 
         # Feed +bytes+ (or IO) through the parser, invoking each
@@ -56,18 +69,7 @@ module Eikogram
         # positions in the input stream.
         def process(io_or_string, page: nil)
           @warning_page = page
-          parser = Parser.parse(io_or_string, config: @config)
-          parser.each_invocation do |op_class, operands|
-            if op_class.is_a?(Operator::Unknown)
-              @warnings << UnsupportedOperator.new(operator: op_class.name, page: page, offset: op_class.offset)
-              next
-            end
-
-            check_operand_count(op_class, operands, parser.tokenizer.pos)
-            track_path(op_class.name, operands)
-            op_class.invoke(self, *operands)
-            finish_path if %w[S s f F f* B B* b b* n].include?(op_class.name)
-          end
+          run(io_or_string)
           self
         end
 
@@ -158,7 +160,185 @@ module Eikogram
         # geometry accessors. Subclasses override to render or extract.
         def inline_image(_image); end
 
+        # Called for a `Do` naming an Image (or any non-Form) XObject.
+        # +xobject+ is the resolved stream object.
+        def paint_xobject(_name, _xobject); end
+
+        # Bracket the content of a Form XObject that carries /Group.
+        # +attributes+ is a GroupAttributes.
+        def begin_group(_attributes); end
+        def end_group; end
+
+        # `Do`: process a Form XObject's content inline (s8.10.1) or hand
+        # any other XObject to +paint_xobject+. A name missing from the
+        # resources, or one that is not a readable stream, records an
+        # XObjectUnavailable warning. Nesting past "content.max_form_depth"
+        # or a form that invokes itself raises XObjectNestingError.
+        def invoke_xobject(name)
+          entry, xobject = lookup_xobject(name)
+          return unless xobject
+
+          if plain(xobject.value[:Subtype]) == :Form
+            process_form(name, entry, xobject)
+          else
+            paint_xobject(name, xobject)
+          end
+        end
+
         private
+
+        # Parse +io_or_string+ and invoke each operator against this
+        # processor, under the current resources and warning page.
+        def run(io_or_string)
+          parser = Parser.parse(io_or_string, config: @config)
+          parser.each_invocation do |op_class, operands|
+            if op_class.is_a?(Operator::Unknown)
+              @warnings << UnsupportedOperator.new(operator: op_class.name, page: @warning_page,
+                                                   offset: op_class.offset)
+              next
+            end
+
+            check_operand_count(op_class, operands, parser.tokenizer.pos)
+            track_path(op_class.name, operands)
+            op_class.invoke(self, *operands)
+            finish_path if %w[S s f F f* B B* b b* n].include?(op_class.name)
+          end
+        end
+
+        # The raw /XObject entry for +name+ and the stream it resolves to,
+        # or nil after recording a warning.
+        def lookup_xobject(name)
+          resource_dict = dictionary(@resources) || {}
+          table = dictionary(resource_dict[:XObject]) || {}
+          return warn_xobject(name, :missing) unless table.key?(name)
+
+          entry = table[name]
+          xobject = entry.is_a?(Eikogram::Pdf::Model::Reference) && @document ? @document.resolve(entry) : entry
+          return warn_xobject(name, :unreadable) unless xobject.is_a?(Eikogram::Pdf::Model::Cos::Stream)
+
+          [entry, xobject]
+        rescue Eikogram::Pdf::Error
+          warn_xobject(name, :unreadable)
+        end
+
+        def process_form(name, entry, form)
+          oid = form_oid(entry, form)
+          identity = oid || form.object_id
+          check_form_nesting(oid, identity)
+          content = decoded_form_content(name, form)
+          return unless content
+
+          with_form_frame(identity, form) do
+            group = group_attributes(form)
+            begin_group(group) if group
+            run(content)
+            end_group if group
+          end
+        end
+
+        # Indirect identity: the reference's oid, else the object's own
+        # (nonzero) oid; nil for a direct stream.
+        def form_oid(entry, form)
+          return entry.oid if entry.is_a?(Eikogram::Pdf::Model::Reference)
+
+          form.oid.to_i.positive? ? form.oid : nil
+        end
+
+        def check_form_nesting(oid, identity)
+          depth = @form_stack.length + 1
+          if @form_stack.include?(identity)
+            raise Eikogram::Pdf::XObjectNestingError.new(
+              "Form XObject #{oid || '(direct)'} invokes itself", oid: oid, depth: depth, reason: :cycle,
+            )
+          end
+          return if depth <= max_form_depth
+
+          raise Eikogram::Pdf::XObjectNestingError.new(
+            "Form XObject nesting exceeds #{max_form_depth}", oid: oid, depth: depth, reason: :depth,
+          )
+        end
+
+        def max_form_depth
+          @config["content.max_form_depth"] || DEFAULT_MAX_FORM_DEPTH
+        end
+
+        def decoded_form_content(name, form)
+          form.decoded_stream
+        rescue Eikogram::Pdf::Error
+          warn_xobject(name, :unreadable)
+        end
+
+        # Run the block in the form's own coordinate space and resources:
+        # the graphics state is saved, /Matrix joins the CTM and /BBox the
+        # clip, and the form's /Resources (else the parent's) are in
+        # effect. The form gets its own state stack, so a stray Q in it
+        # cannot pop the parent's saved states; afterwards the graphics
+        # state, stack, resources and path state are what they were.
+        def with_form_frame(identity, form)
+          saved = [@graphics_state, @state_stack, @resources, @current_path, @pending_clip]
+          @state_stack = []
+          @current_path = []
+          @pending_clip = nil
+          @form_stack.push(identity)
+          @resources = form.value[:Resources] || @resources
+          enter_form_space(form)
+          yield
+        ensure
+          @form_stack.pop
+          @graphics_state, @state_stack, @resources, @current_path, @pending_clip = saved
+        end
+
+        def enter_form_space(form)
+          matrix = form_matrix(plain(form.value[:Matrix]))
+          # Form space maps through /Matrix first, then the CTM (s8.10.1).
+          update_graphics_state(ctm: @graphics_state.ctm * matrix) if matrix
+          bbox = form_bbox(plain(form.value[:BBox]))
+          return unless bbox
+
+          llx, lly, urx, ury = bbox
+          rectangle = ["re", [llx, lly, urx - llx, ury - lly].freeze, @graphics_state.ctm].freeze
+          intersection = { path: [rectangle].freeze, rule: :nonzero }.freeze
+          update_graphics_state(clip_path: (@graphics_state.clip_path + [intersection]).freeze)
+        end
+
+        def form_matrix(value)
+          numbers = numeric_array(value, 6)
+          numbers && Eikogram::Pdf::Model::Matrix.new(*numbers)
+        end
+
+        # /BBox normalised to [llx lly urx ury] (s7.9.5 rectangles may list
+        # either pair of opposite corners).
+        def form_bbox(value)
+          numbers = numeric_array(value, 4)
+          return unless numbers
+
+          x1, y1, x2, y2 = numbers
+          [[x1, x2].min, [y1, y2].min, [x1, x2].max, [y1, y2].max].freeze
+        end
+
+        def numeric_array(value, length)
+          return unless value.is_a?(Array) && value.length == length
+
+          numbers = value.map { |n| plain(n) }
+          numbers.all?(Numeric) ? numbers.map(&:to_f) : nil
+        end
+
+        def group_attributes(form)
+          group = dictionary(form.value[:Group])
+          return unless group
+
+          GroupAttributes.new(
+            subtype: plain(group[:S]),
+            isolated: plain(group[:I]) == true,
+            knockout: plain(group[:K]) == true,
+            color_space: group.key?(:CS) ? plain(group[:CS]) : nil,
+          )
+        end
+
+        def warn_xobject(name, reason)
+          @warnings << XObjectUnavailable.new(name: name, page: @warning_page, reason: reason)
+          nil
+        end
 
         def apply_extgstate_params(params)
           overrides = {}
