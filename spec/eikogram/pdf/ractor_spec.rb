@@ -134,6 +134,7 @@ RSpec.describe "Eikogram::Pdf context architecture" do
         def shape(*); end
       end.new
 
+      previous = Eikogram::Pdf::Layout::TextShaper.implementation
       Eikogram::Pdf::Layout::TextShaper.implementation = shaper
       worker_shaper = ractor_result(worker_ractor do
         Eikogram::Pdf::Layout::TextShaper.implementation.nil?
@@ -141,6 +142,9 @@ RSpec.describe "Eikogram::Pdf context architecture" do
 
       expect(Eikogram::Pdf::Layout::TextShaper.implementation).to be(shaper)
       expect(worker_shaper).to be(true)
+    ensure
+      # Later specs in this Ractor rely on the default shaper.
+      Eikogram::Pdf::Layout::TextShaper.implementation = previous
     end
 
     it "keeps a registry entry registered inside a worker out of the main Ractor" do

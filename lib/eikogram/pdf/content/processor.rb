@@ -11,22 +11,29 @@ module Eikogram
       # Mirrors HexaPDF::Content::Processor.
       class Processor
         UnsupportedOperator = Data.define(:operator, :page, :offset)
+        # A `gs` operand that names no ExtGState in the resources
+        # (+reason+ :missing) or one that does not resolve to a dictionary
+        # (+reason+ :unreadable).
+        ExtGStateUnavailable = Data.define(:name, :page, :reason)
+        # An `sh` operand that names no shading in the resources
+        # (+reason+ :missing) or one that is not a dictionary or stream
+        # with a known /ShadingType (+reason+ :unreadable). #draw_shading
+        # is not called.
+        ShadingUnavailable = Data.define(:name, :page, :reason)
 
-        # A +gs+ / +sh+ operand that names a resource the page does not have.
-        MissingResource = Data.define(:category, :name, :page)
-
+        # ExtGState scalar entries (s8.4.5, Table 57) and the GraphicsState
+        # field each one sets, with the operand classes it may have.
+        BOOLEAN = [TrueClass, FalseClass].freeze
         EXTGSTATE_SCALARS = {
-          LW: :line_width, LC: :line_cap, LJ: :line_join, ML: :miter_limit,
-          FL: :flatness, CA: :stroke_alpha, ca: :fill_alpha,
-          AIS: :alpha_is_shape, OPM: :overprint_mode
+          LW: [:line_width, [Numeric]],
+          LC: [:line_cap, [Integer]],
+          LJ: [:line_join, [Integer]],
+          ML: [:miter_limit, [Numeric]],
+          CA: [:stroke_alpha, [Numeric]],
+          ca: [:fill_alpha, [Numeric]],
+          AIS: [:alpha_is_shape, BOOLEAN],
+          TK: [:text_knockout, BOOLEAN],
         }.freeze
-
-        # A +gs+ entry whose value has the wrong type for its key; skipped.
-        InvalidExtGState = Data.define(:key, :value, :page)
-
-        # An +sh+ operand whose resource is not a dictionary or has a missing
-        # or unknown /ShadingType; the hook is not called.
-        InvalidShading = Data.define(:name, :value, :page)
 
         SHADING_CLASSES = {
           1 => Eikogram::Pdf::Model::Type::ShadingType1, 2 => Eikogram::Pdf::Model::Type::ShadingType2,
@@ -35,39 +42,33 @@ module Eikogram
           7 => Eikogram::Pdf::Model::Type::ShadingType7
         }.freeze
 
-        NUMERIC_SLOTS = %i[line_width line_cap line_join miter_limit flatness
-                           stroke_alpha fill_alpha overprint_mode].freeze
+        attr_reader :graphics_state, :state_stack, :warnings, :resources, :document
 
-        attr_reader :graphics_state, :state_stack, :warnings, :resources
-
-        def initialize(config: Eikogram::Pdf::Configuration.new)
+        # +resources+ is the Resources dictionary in effect for the content
+        # (a Hash, a COS dictionary, or a Reference); +document+ resolves
+        # indirect references in it. Both are optional: without them `gs`
+        # records an ExtGStateUnavailable warning and `sh` a
+        # ShadingUnavailable warning.
+        def initialize(config: Eikogram::Pdf::Configuration.new, resources: nil, document: nil)
           @config = config
+          @resources = resources
+          @document = document
+          # Not @page: subclasses (TextCollector) keep their page object there.
+          @warning_page = nil
           @graphics_state = GraphicsState.new
           @state_stack = []
           @current_path = []
           @pending_clip = nil
           @warnings = []
-          @resources = nil
-          @document = nil
           @operand_ranges = {}
         end
 
         # Feed +bytes+ (or IO) through the parser, invoking each
         # operator against this processor. Returns self, including accumulated
         # warnings. Page is optional caller-supplied context; offsets are byte
-        # positions in the input stream. +resources+ (a Resources dictionary or
-        # Hash) is where +gs+ and +sh+ look names up; it defaults to the page's
-        # (inherited) /Resources. Pass a form's resources when processing a form.
-        def process(io_or_string, page: nil, resources: nil)
-          # Resources persist across calls (like the graphics state); a call
-          # that names a page or resources replaces them.
-          if page || resources
-            @page = page
-            resources ||= (page.resources if page.is_a?(Eikogram::Pdf::Model::Type::Page))
-            @document = [resources, page].find { |o| o.is_a?(Eikogram::Pdf::Model::Object) && o.document }&.document
-            # Parsed pages often hold /Resources as an indirect reference.
-            @resources = resolve_reference(resources)
-          end
+        # positions in the input stream.
+        def process(io_or_string, page: nil)
+          @warning_page = page
           parser = Parser.parse(io_or_string, config: @config)
           parser.each_invocation do |op_class, operands|
             if op_class.is_a?(Operator::Unknown)
@@ -97,9 +98,13 @@ module Eikogram
           @graphics_state = @graphics_state.with(**overrides)
         end
 
+        # A font_name override (from Tf) replaces any font an earlier
+        # `gs /Font` set, so only one font is ever in effect.
         def update_text_state(**overrides)
           new_ts = @graphics_state.text_state.with(**overrides)
-          @graphics_state = @graphics_state.with(text_state: new_ts)
+          state_overrides = { text_state: new_ts }
+          state_overrides[:font] = nil if overrides.key?(:font_name)
+          @graphics_state = @graphics_state.with(**state_overrides)
         end
 
         # ---- Text positioning ----
@@ -125,22 +130,21 @@ module Eikogram
 
         # ---- Hooks (subclasses override) ----
 
-        # +sh+: look the name up in /Shading and hand the typed shading to
-        # #draw_shading with the current graphics state. Override either.
+        # `sh`: look the name up in the /Shading resources and hand the
+        # typed shading to #draw_shading with the current graphics state.
+        # A missing or unreadable shading records a ShadingUnavailable
+        # warning instead. Override either method.
         def paint_shading(name)
-          entry = lookup_resource(:Shading, name)
-          if entry.nil?
-            @warnings << MissingResource.new(category: :Shading, name: name, page: @page)
-            return
-          end
+          resource_dict = dictionary(@resources) || {}
+          table = dictionary(resource_dict[:Shading]) || {}
+          return warn_shading(name, :missing) unless table.key?(name)
 
-          shading = typed_shading(entry)
-          if shading.nil?
-            @warnings << InvalidShading.new(name: name, value: entry, page: @page)
-            return
-          end
+          shading = typed_shading(resolve(table[name]))
+          return warn_shading(name, :unreadable) unless shading
 
           draw_shading(shading, @graphics_state)
+        rescue Eikogram::Pdf::Error
+          warn_shading(name, :unreadable)
         end
 
         def draw_shading(_shading, _graphics_state); end
@@ -159,16 +163,20 @@ module Eikogram
         def path_rectangle(_x, _y, _w, _h); end
         def path_end; end
 
-        # +gs+: map the named /ExtGState dictionary onto the graphics state.
-        # Only keys present in the dictionary change anything.
+        # `gs`: merge the named ExtGState's known entries into the current
+        # graphics state. Entries of the wrong type are ignored; a missing
+        # or unreadable dictionary records an ExtGStateUnavailable warning.
         def apply_extgstate(name)
-          params = lookup_resource(:ExtGState, name)
-          if params.nil?
-            @warnings << MissingResource.new(category: :ExtGState, name: name, page: @page)
-            return
-          end
+          resource_dict = dictionary(@resources) || {}
+          table = dictionary(resource_dict[:ExtGState]) || {}
+          return warn_extgstate(name, :missing) unless table.key?(name)
 
-          update_graphics_state(**extgstate_overrides(params))
+          params = dictionary(table[name])
+          return warn_extgstate(name, :unreadable) unless params
+
+          apply_extgstate_params(params)
+        rescue Eikogram::Pdf::Error
+          warn_extgstate(name, :unreadable)
         end
 
         def begin_marked_content(_tag, _properties = nil); end
@@ -183,55 +191,85 @@ module Eikogram
 
         private
 
-        def extgstate_overrides(params)
+        def apply_extgstate_params(params)
           overrides = {}
-          EXTGSTATE_SCALARS.each do |key, slot|
-            value = entry_of(params, key)
-            next if value.nil?
+          EXTGSTATE_SCALARS.each do |key, (field, classes)|
+            next unless params.key?(key)
 
-            if NUMERIC_SLOTS.include?(slot) && !(value.is_a?(Numeric) && value.finite?)
-              @warnings << InvalidExtGState.new(key: key, value: value, page: @page)
-              next
-            end
-            overrides[slot] = value
+            value = plain(params[key])
+            overrides[field] = value if classes.any? { |klass| value.is_a?(klass) }
           end
-          blend = entry_of(params, :BM)
-          blend = blend.to_a.first if blend.is_a?(Array) || blend.is_a?(Eikogram::Pdf::Model::PdfArray)
-          overrides[:blend_mode] = blend unless blend.nil?
-          mask = entry_of(params, :SMask)
-          overrides[:soft_mask] = (mask == :None ? nil : mask) unless mask.nil?
-          dash = entry_of(params, :D)
-          if dash_pair?(dash)
-            # Array#to_a returns the receiver: dup so the state never shares
-            # the resource's array.
-            overrides[:dash_pattern] = [dash.to_a[0].to_a.dup, dash.to_a[1].to_i]
-          elsif !dash.nil?
-            @warnings << InvalidExtGState.new(key: :D, value: dash, page: @page)
-          end
-          # GraphicsState keeps one overprint flag: /OP, else /op.
-          overprint = entry_of(params, :OP)
-          overprint = entry_of(params, :op) if overprint.nil?
-          overrides[:overprint] = overprint unless overprint.nil?
-          overrides
+          merge_dash(overrides, plain(params[:D])) if params.key?(:D)
+          merge_blend_mode(overrides, plain(params[:BM])) if params.key?(:BM)
+          merge_soft_mask(overrides, params[:SMask]) if params.key?(:SMask)
+          update_graphics_state(**overrides) unless overrides.empty?
+          merge_font(plain(params[:Font])) if params.key?(:Font)
         end
 
-        def dash_pair?(dash)
-          return false unless dash.is_a?(Array) || dash.is_a?(Eikogram::Pdf::Model::PdfArray)
+        # /D [dash_array phase], stored the way the `d` operator stores it.
+        def merge_dash(overrides, value)
+          return unless value.is_a?(Array) && value.length == 2
 
-          pair = dash.to_a
-          pair.length == 2 && (pair[0].is_a?(Array) || pair[0].is_a?(Eikogram::Pdf::Model::PdfArray)) &&
-            pair[1].is_a?(Numeric)
+          array = plain(value[0])
+          phase = plain(value[1])
+          return unless array.is_a?(Array) && phase.is_a?(Numeric)
+
+          dashes = array.map { |n| plain(n) }
+          return unless dashes.all?(Numeric)
+
+          overrides[:dash_pattern] = [dashes.freeze, phase.to_i].freeze
         end
 
-        # Resource entries from a plain Hash come back unwrapped; give them the
-        # dictionary class for their /ShadingType. Typed objects pass through.
+        # /BM is a name or (deprecated) an array of names; the first one
+        # is used.
+        def merge_blend_mode(overrides, value)
+          mode = value.is_a?(Array) ? plain(value.first) : value
+          overrides[:blend_mode] = mode if mode.is_a?(Symbol)
+        end
+
+        # /SMask is /None (no mask) or a soft-mask dictionary.
+        def merge_soft_mask(overrides, value)
+          resolved = plain(value)
+          if resolved == :None
+            overrides[:soft_mask] = nil
+          elsif (mask = dictionary(value))
+            overrides[:soft_mask] = mask
+          end
+        end
+
+        # /Font [font size] sets the font and size in one entry. It replaces
+        # any font name an earlier Tf set, which named a different font.
+        def merge_font(value)
+          return unless value.is_a?(Array) && value.length == 2
+
+          font = dictionary(value[0])
+          size = plain(value[1])
+          return unless font && size.is_a?(Numeric)
+
+          text_state = @graphics_state.text_state.with(font_name: nil, font_size: size)
+          update_graphics_state(font: [font, size].freeze, text_state: text_state)
+        end
+
+        def warn_extgstate(name, reason)
+          @warnings << ExtGStateUnavailable.new(name: name, page: @warning_page, reason: reason)
+          nil
+        end
+
+        def warn_shading(name, reason)
+          @warnings << ShadingUnavailable.new(name: name, page: @warning_page, reason: reason)
+          nil
+        end
+
+        # Plain-Hash entries come back unwrapped; give them the dictionary
+        # class for their /ShadingType. Typed objects pass through, and a
+        # parsed COS dictionary or stream keeps its oid, document and data.
         def typed_shading(entry)
           return entry if SHADING_CLASSES.values.any? { |klass| entry.is_a?(klass) }
 
           fields = entry.is_a?(Eikogram::Pdf::Model::Cos::Dictionary) ? entry.value : entry
           return nil unless fields.is_a?(Hash)
 
-          klass = SHADING_CLASSES[fields[:ShadingType]]
+          klass = SHADING_CLASSES[plain(fields[:ShadingType])]
           return nil if klass.nil?
 
           build_shading(klass, entry, fields)
@@ -245,29 +283,22 @@ module Eikogram
           klass.new(fields, **args)
         end
 
-        def lookup_resource(category, name)
-          entry_of(entry_of(@resources, category), name)
+        # +value+ with a Reference resolved against the document; Model
+        # objects stay wrapped (unlike #plain).
+        def resolve(value)
+          @document && value.is_a?(Eikogram::Pdf::Model::Reference) ? @document.resolve(value) : value
         end
 
-        def entry_of(container, key)
-          key = key.to_sym if key.is_a?(String)
-          value = case container
-                  when Eikogram::Pdf::Model::Cos::Dictionary, Hash then container[key]
-                  end
-          resolve_reference(value)
+        # The raw Ruby value behind +value+: References resolved against
+        # the document, Model objects unwrapped.
+        def plain(value)
+          value = resolve(value)
+          value.is_a?(Eikogram::Pdf::Model::Object) ? value.value : value
         end
 
-        # Plain-Hash resources keep indirect references; resolve them through
-        # the page's document. An unresolvable reference counts as missing.
-        def resolve_reference(value)
-          return value unless value.is_a?(Eikogram::Pdf::Model::Reference)
-          return nil if @document.nil?
-
-          resolved = value.deref(@document)
-          if resolved.is_a?(Eikogram::Pdf::Model::Object) && !resolved.is_a?(Eikogram::Pdf::Model::Cos::Dictionary)
-            resolved = resolved.value
-          end
-          resolved.is_a?(Eikogram::Pdf::Model::Reference) ? nil : resolved
+        def dictionary(value)
+          resolved = plain(value)
+          resolved.is_a?(Hash) ? resolved : nil
         end
 
         # Raise a typed error instead of letting +invoke+ fail with an

@@ -197,13 +197,107 @@ RSpec.describe Eikogram::Pdf::Content::Processor, "#process" do
   end
 end
 
-RSpec.describe Eikogram::Pdf::Content::Processor, "#apply_extgstate and #paint_shading" do
-  let(:shading_dict) { { ShadingType: 2, ColorSpace: :DeviceRGB, Coords: [0, 0, 1, 1] } }
-  let(:resources) do
-    gs1 = { Type: :ExtGState, CA: 0.5, ca: 0.25, BM: :Multiply, LW: 4, LC: 1, LJ: 2,
-            ML: 7, D: [[3, 1], 2], OP: true, OPM: 1, AIS: true, SMask: :None }
-    Eikogram::Pdf::Model::Type::Resources.new({ ExtGState: { GS1: gs1 }, Shading: { Sh1: shading_dict } })
+RSpec.describe Eikogram::Pdf::Content::Processor, "#apply_extgstate" do
+  let(:document) { Eikogram::Pdf::Document.new }
+  let(:soft_mask) { { Type: :Mask, S: :Luminosity, G: Eikogram::Pdf::Model::Reference.new(99) } }
+  let(:transparent) do
+    document.add({ Type: :ExtGState, CA: 0.25, ca: 0.5, BM: :Multiply,
+                   SMask: document.add(soft_mask).ref, LW: 4,
+                   LC: 1, LJ: 2, ML: 3.5, D: [[3, 1], 2], AIS: true, TK: false }).ref
   end
+  let(:resources) { { ExtGState: { GS1: transparent, GS2: { SMask: :None, BM: %i[Screen Normal] } } } }
+  let(:processor) { described_class.new(resources: resources, document: document) }
+
+  it "merges CA, ca, BM, SMask and LW from a referenced ExtGState" do
+    processor.process("/GS1 gs")
+    state = processor.graphics_state
+    expect([state.stroke_alpha, state.fill_alpha, state.blend_mode]).to eq([0.25, 0.5, :Multiply])
+    expect(state.soft_mask).to eq(soft_mask)
+    expect(state.line_width).to eq(4.0)
+    expect(processor.warnings).to be_empty
+  end
+
+  it "merges line cap, join, miter limit, dash, AIS and TK" do
+    processor.process("/GS1 gs")
+    state = processor.graphics_state
+    expect([state.line_cap, state.line_join, state.miter_limit]).to eq([1, 2, 3.5])
+    expect(state.dash_pattern).to eq([[3, 1], 2])
+    expect(state.dash_pattern).to be_frozen
+    expect([state.alpha_is_shape, state.text_knockout]).to eq([true, false])
+  end
+
+  it "clears the soft mask on /None and takes the first blend mode of an array" do
+    processor.process("/GS1 gs /GS2 gs")
+    expect(processor.graphics_state.soft_mask).to be_nil
+    expect(processor.graphics_state.blend_mode).to eq(:Screen)
+    expect(processor.graphics_state.fill_alpha).to eq(0.5)
+  end
+
+  it "restores the pre-gs values on Q" do
+    processor.process("q /GS1 gs Q")
+    state = processor.graphics_state
+    expect([state.stroke_alpha, state.fill_alpha, state.blend_mode]).to eq([1.0, 1.0, :Normal])
+    expect([state.soft_mask, state.line_width]).to eq([nil, 1.0])
+  end
+
+  it "sets the font and size from /Font" do
+    font = document.add({ Type: :Font, Subtype: :Type1, BaseFont: :Helvetica })
+    processor = described_class.new(resources: { ExtGState: { F: { Font: [font.ref, 9] } } },
+                                    document: document)
+    processor.process("/F gs")
+    expect(processor.graphics_state.font).to eq([font.value, 9])
+    expect(processor.graphics_state.text_state.font_size).to eq(9.0)
+  end
+
+  it "ignores entries of the wrong type" do
+    processor = described_class.new(resources: { ExtGState: { X: { LW: :wide, CA: 0.3 } } })
+    processor.process("/X gs")
+    expect(processor.graphics_state.line_width).to eq(1.0)
+    expect(processor.graphics_state.stroke_alpha).to eq(0.3)
+  end
+
+  it "records a warning for a name missing from the resources" do
+    processor.process("/Nope gs 2 w", page: 3)
+    expect(processor.warnings).to eq(
+      [described_class::ExtGStateUnavailable.new(name: :Nope, page: 3, reason: :missing)]
+    )
+    expect(processor.graphics_state.line_width).to eq(2.0)
+  end
+
+  it "records a warning when there are no resources at all" do
+    processor = described_class.new
+    processor.process("/GS1 gs")
+    expect(processor.warnings.map(&:reason)).to eq([:missing])
+  end
+
+  it "records a warning for an entry that does not resolve to a dictionary" do
+    processor = described_class.new(resources: { ExtGState: { GS1: Eikogram::Pdf::Model::Reference.new(500) } },
+                                    document: document)
+    processor.process("/GS1 gs")
+    expect(processor.warnings.map(&:reason)).to eq([:unreadable])
+  end
+end
+
+RSpec.describe Eikogram::Pdf::Content::Processor, "#update_text_state" do
+  let(:courier) { { Type: :Font, BaseFont: :Courier } }
+  let(:processor) { described_class.new(resources: { ExtGState: { A: { Font: [courier, 12] } } }) }
+
+  it "lets a later gs /Font replace the Tf font name and size" do
+    processor.process("/F1 9 Tf /A gs")
+    state = processor.graphics_state
+    expect(state.font).to eq([courier, 12])
+    expect([state.text_state.font_name, state.text_state.font_size]).to eq([nil, 12.0])
+  end
+
+  it "lets a later Tf clear the gs /Font font" do
+    processor.process("/A gs /F1 9 Tf")
+    state = processor.graphics_state
+    expect(state.font).to be_nil
+    expect([state.text_state.font_name, state.text_state.font_size]).to eq([:F1, 9.0])
+  end
+end
+
+RSpec.describe Eikogram::Pdf::Content::Processor, "#paint_shading" do
   let(:recorder_class) do
     Class.new(described_class) do
       attr_reader :drawn
@@ -213,162 +307,89 @@ RSpec.describe Eikogram::Pdf::Content::Processor, "#apply_extgstate and #paint_s
       end
     end
   end
-
-  it "applies ExtGState values on gs and restores them with q/Q" do
-    processor = recorder_class.new
-    processor.process("q /GS1 gs", resources: resources)
-    expect(processor.graphics_state).to have_attributes(
-      stroke_alpha: 0.5, fill_alpha: 0.25, blend_mode: :Multiply,
-      line_width: 4.0, line_cap: 1, line_join: 2, miter_limit: 7.0,
-      dash_pattern: [[3, 1], 2], overprint: true, overprint_mode: 1,
-      alpha_is_shape: true, soft_mask: nil
-    )
-    processor.process("Q")
-    expect(processor.graphics_state).to have_attributes(stroke_alpha: 1.0, fill_alpha: 1.0,
-                                                        blend_mode: :Normal, line_width: 1.0)
-    expect(processor.warnings).to be_empty
+  let(:resources) do
+    { ExtGState: { G: { ca: 0.25 } },
+      Shading: { Sh1: { ShadingType: 2, ColorSpace: :DeviceRGB, Coords: [0, 0, 1, 1] } } }
   end
 
-  it "reads resources from the page" do
-    page = Eikogram::Pdf::Model::Type::Page.new({ Resources: resources })
-    processor = recorder_class.new
-    processor.process("3 w /GS1 gs", page: page)
-    expect(processor.graphics_state.line_width).to eq(4.0)
+  def parsed_page(doc)
+    output = StringIO.new("".b)
+    doc.write(io: output)
+    Eikogram::Pdf::Document.new(io: StringIO.new(output.string)).pages.first
   end
 
-  it "gives sh the typed shading and the current graphics state" do
-    processor = recorder_class.new
-    processor.process("/GS1 gs /Sh1 sh", resources: resources)
+  def processor_for(page)
+    recorder_class.new(resources: page.resources, document: page.document)
+  end
+
+  it "gives draw_shading the typed shading and the current graphics state" do
+    processor = recorder_class.new(resources: resources).process("/G gs /Sh1 sh")
     shading, state = processor.drawn.first
-    expect(shading).to be_a(Eikogram::Pdf::Model::Type::Shading)
+    expect(shading).to be_a(Eikogram::Pdf::Model::Type::ShadingType2)
     expect(shading.shading_type).to eq(2)
     expect(state.fill_alpha).to eq(0.25)
+    expect(processor.warnings).to be_empty
   end
 
-  it "warns about missing resources instead of raising" do
-    processor = recorder_class.new
-    expect { processor.process("/Nope gs /Gone sh", resources: resources) }.not_to raise_error
-    missing = described_class::MissingResource
+  it "records a warning for a name missing from the resources" do
+    processor = recorder_class.new(resources: resources).process("/Gone sh", page: 3)
     expect(processor.warnings).to eq(
-      [missing.new(category: :ExtGState, name: :Nope, page: nil),
-       missing.new(category: :Shading, name: :Gone, page: nil)],
+      [described_class::ShadingUnavailable.new(name: :Gone, page: 3, reason: :missing)]
     )
     expect(processor.drawn).to be_nil
   end
 
-  it "warns when there are no resources at all" do
-    processor = recorder_class.new.process("/GS1 gs")
-    expect(processor.warnings.map(&:category)).to eq([:ExtGState])
+  it "records a warning when there are no resources at all" do
+    processor = recorder_class.new.process("/Sh1 sh")
+    expect(processor.warnings.map(&:reason)).to eq([:missing])
   end
 
-  it "keeps resources from an earlier process call" do
-    processor = recorder_class.new
-    processor.process("/GS1 gs", resources: resources)
-    processor.process("q /GS1 gs /Sh1 sh Q")
-    expect(processor.warnings).to be_empty
-    expect(processor.drawn.length).to eq(1)
-  end
-
-  it "skips wrongly typed ExtGState values with a warning instead of raising" do
-    res = Eikogram::Pdf::Model::Type::Resources.new({ ExtGState: { G: { CA: "x", LW: :a, ca: 0.5, D: :bad } } })
-    processor = recorder_class.new
-    expect { processor.process("/G gs", resources: res) }.not_to raise_error
-    expect(processor.graphics_state).to have_attributes(stroke_alpha: 1.0, line_width: 1.0, fill_alpha: 0.5)
-    expect(processor.warnings.map(&:key)).to contain_exactly(:CA, :LW, :D)
-    expect(processor.warnings).to all(be_a(described_class::InvalidExtGState))
-  end
-
-  it "copies the ExtGState /D dash array so changing the graphics state leaves typed resources alone" do
-    res = Eikogram::Pdf::Model::Type::Resources.new({ ExtGState: { G: { D: [[3, 1], 2] } } })
-    recorder_class.new.process("/G gs", resources: res).graphics_state.dash_pattern[0] << 99
-    expect(res[:ExtGState][:G][:D].to_a[0].to_a).to eq([3, 1])
-    fresh = recorder_class.new.process("/G gs", resources: res)
-    expect(fresh.graphics_state.dash_pattern).to eq([[3, 1], 2])
-  end
-
-  it "copies the ExtGState /D dash array so changing the graphics state leaves a plain Hash alone" do
-    res = { ExtGState: { G: { D: [[3, 1], 2] } } }
-    recorder_class.new.process("/G gs", resources: res).graphics_state.dash_pattern[0] << 42
-    expect(res).to eq({ ExtGState: { G: { D: [[3, 1], 2] } } })
-  end
-
-  it "warns and skips the hook for invalid shadings and non-dictionary entries" do
-    res = Eikogram::Pdf::Model::Type::Resources.new({ Shading: { S1: { ShadingType: 9 }, S2: {}, S3: 5 } })
-    processor = recorder_class.new
-    expect { processor.process("/S1 sh /S2 sh /S3 sh", resources: res) }.not_to raise_error
+  it "records a warning and skips draw_shading for unknown types and non-dictionary entries" do
+    res = { Shading: { S1: { ShadingType: 9 }, S2: {}, S3: 5 } }
+    processor = recorder_class.new(resources: res)
+    expect { processor.process("/S1 sh /S2 sh /S3 sh") }.not_to raise_error
     expect(processor.drawn).to be_nil
-    expect(processor.warnings).to all(be_a(described_class::InvalidShading))
-    expect(processor.warnings.map(&:name)).to eq(%i[S1 S2 S3])
+    expect(processor.warnings.map { |w| [w.name, w.reason] }).to eq(
+      [%i[S1 unreadable], %i[S2 unreadable], %i[S3 unreadable]]
+    )
   end
 
-  it "gives sh typed stream shadings (types 4-7) in hash form" do
+  it "gives draw_shading typed stream shadings (types 4-7) in hash form" do
     [4, 7].each do |type|
-      res = Eikogram::Pdf::Model::Type::Resources.new({ Shading: { S: { ShadingType: type } } })
-      shading = recorder_class.new.process("/S sh", resources: res).drawn.first.first
+      processor = recorder_class.new(resources: { Shading: { S: { ShadingType: type } } })
+      shading = processor.process("/S sh").drawn.first.first
       expect(shading).to be_a(Eikogram::Pdf::Model::Type.const_get("ShadingType#{type}"))
     end
   end
 
-  it "gives sh a typed ShadingType4 for a parsed stream shading" do
+  it "gives draw_shading a typed ShadingType4 with its data for a parsed stream shading" do
     doc = Eikogram::Pdf::Document.new
     sh = doc.add({ ShadingType: 4, ColorSpace: :DeviceRGB, BitsPerCoordinate: 8,
                    BitsPerComponent: 8, BitsPerFlag: 8, Decode: [0, 1] * 5 },
                  type: Eikogram::Pdf::Model::Cos::Stream)
     sh.stream = "abc"
     doc.pages.add[:Resources] = { Shading: { S: sh.ref } }
-    out = StringIO.new("".b)
-    doc.write(io: out)
-    page = Eikogram::Pdf::Document.new(io: StringIO.new(out.string)).pages.first
-    shading = recorder_class.new.process("/S sh", page: page).drawn.first.first
+    shading = processor_for(parsed_page(doc)).process("/S sh").drawn.first.first
     expect(shading).to be_a(Eikogram::Pdf::Model::Type::ShadingType4)
     expect(shading.stream).to eq("abc")
   end
 
-  context "with indirect references in a parsed document's resources" do
-    def parsed_page
-      doc = Eikogram::Pdf::Document.new
-      gs = doc.add({ Type: :ExtGState, CA: 0.5, ca: 0.25, BM: :Multiply, D: [[2, 1], 0], LW: 3 })
-      sh = doc.add({ ShadingType: 2, ColorSpace: :DeviceRGB, Coords: [0, 0, 1, 1] })
-      doc.pages.add[:Resources] = { ExtGState: { G: gs.ref }, Shading: { S: sh.ref } }
-      output = StringIO.new("".b)
-      doc.write(io: output)
-      Eikogram::Pdf::Document.new(io: StringIO.new(output.string)).pages.first
-    end
-
-    it "resolves gs through the reference" do
-      processor = recorder_class.new.process("/G gs", page: parsed_page)
-      expect(processor.graphics_state).to have_attributes(
-        stroke_alpha: 0.5, fill_alpha: 0.25, blend_mode: :Multiply,
-        dash_pattern: [[2, 1], 0], line_width: 3.0
-      )
-      expect(processor.warnings).to be_empty
-    end
-
-    it "gives sh a typed shading object, not a reference" do
-      processor = recorder_class.new.process("/S sh", page: parsed_page)
-      expect(processor.drawn.first.first).to be_a(Eikogram::Pdf::Model::Type::Shading)
-      expect(processor.drawn.first.first.shading_type).to eq(2)
-    end
+  it "resolves an indirect shading to a typed object, not a reference" do
+    doc = Eikogram::Pdf::Document.new
+    sh = doc.add({ ShadingType: 2, ColorSpace: :DeviceRGB, Coords: [0, 0, 1, 1] })
+    doc.pages.add[:Resources] = { Shading: { S: sh.ref } }
+    processor = processor_for(parsed_page(doc)).process("/S sh")
+    expect(processor.drawn.first.first).to be_a(Eikogram::Pdf::Model::Type::ShadingType2)
+    expect(processor.warnings).to be_empty
   end
 
-  context "with an indirect /Resources and indirect category dictionaries" do
-    def parsed_page
-      doc = Eikogram::Pdf::Document.new
-      gs = doc.add({ Type: :ExtGState, CA: 0.5 })
-      sh = doc.add({ ShadingType: 2, ColorSpace: :DeviceRGB, Coords: [0, 0, 1, 1] })
-      shadings = doc.add({ S: sh.ref })
-      res = doc.add({ ExtGState: { G: gs.ref }, Shading: shadings.ref })
-      doc.pages.add[:Resources] = res.ref
-      output = StringIO.new("".b)
-      doc.write(io: output)
-      Eikogram::Pdf::Document.new(io: StringIO.new(output.string)).pages.first
-    end
-
-    it "resolves the page's resources before looking up gs and sh" do
-      processor = recorder_class.new.process("/G gs /S sh", page: parsed_page)
-      expect(processor.warnings).to be_empty
-      expect(processor.graphics_state.stroke_alpha).to eq(0.5)
-      expect(processor.drawn.first.first).to be_a(Eikogram::Pdf::Model::Type::ShadingType2)
-    end
+  it "resolves an indirect /Resources and an indirect /Shading dictionary" do
+    doc = Eikogram::Pdf::Document.new
+    sh = doc.add({ ShadingType: 2, ColorSpace: :DeviceRGB, Coords: [0, 0, 1, 1] })
+    shadings = doc.add({ S: sh.ref })
+    doc.pages.add[:Resources] = doc.add({ Shading: shadings.ref }).ref
+    processor = processor_for(parsed_page(doc)).process("/S sh")
+    expect(processor.warnings).to be_empty
+    expect(processor.drawn.first.first).to be_a(Eikogram::Pdf::Model::Type::ShadingType2)
   end
 end

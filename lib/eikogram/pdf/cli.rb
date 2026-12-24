@@ -113,6 +113,8 @@ module Eikogram
             puts "  Fonts added: #{report.font_diff[:added].join(', ')}" unless report.font_diff[:added].empty?
             puts "  Fonts removed: #{report.font_diff[:removed].join(', ')}" unless report.font_diff[:removed].empty?
           end
+          print_inventory_diff("Colour spaces", report.color_space_diff, :color_space)
+          print_inventory_diff("XObjects", report.xobject_diff, :xobject)
           puts "  Page count delta: #{report.page_count_delta}" unless report.page_count_delta.zero?
           exit 1
         end
@@ -318,6 +320,14 @@ module Eikogram
       }.freeze
 
       private
+
+      def print_inventory_diff(title, diff, label)
+        puts "  #{title} added: #{diff[:added].join(', ')}" unless diff[:added].empty?
+        puts "  #{title} removed: #{diff[:removed].join(', ')}" unless diff[:removed].empty?
+        diff[:changed].each do |change|
+          puts "  #{title} changed: #{change[label]} #{change[:left]} -> #{change[:right]}"
+        end
+      end
 
       def parse_permissions(spec)
         return -1 if spec.empty? || spec == "all"
