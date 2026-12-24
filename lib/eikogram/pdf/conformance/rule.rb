@@ -40,12 +40,27 @@ module Eikogram
       # A named collection of rules. Rules are added via #register
       # and evaluated via #validate. Open for extension (new rules =
       # register, no code edits), closed for modification.
+      #
+      # A built-in profile is GLOBAL READ-ONLY: `build` registers its rules
+      # once, while the library loads in the main Ractor, then deep-freezes
+      # the rule set with `Ractor.make_shareable`, so every Ractor validates
+      # against the same immutable table (an unshareable constant raises
+      # Ractor::IsolationError in a worker Ractor). A profile an application
+      # composes itself stays mutable: that is `RuleSet.new` + #register.
       class RuleSet
         attr_reader :name, :rules
 
         def initialize(name)
           @name = name
           @rules = []
+        end
+
+        # Build the GLOBAL READ-ONLY rule set +name+: the block registers
+        # the rules, then the result is made shareable.
+        def self.build(name)
+          ruleset = new(name)
+          yield ruleset
+          Ractor.make_shareable(ruleset)
         end
 
         def register(rule)

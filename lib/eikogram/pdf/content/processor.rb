@@ -31,16 +31,21 @@ module Eikogram
         # ExtGState scalar entries (s8.4.5, Table 57) and the GraphicsState
         # field each one sets, with the operand classes it may have.
         BOOLEAN = [TrueClass, FalseClass].freeze
-        EXTGSTATE_SCALARS = {
-          LW: [:line_width, [Numeric]],
-          LC: [:line_cap, [Integer]],
-          LJ: [:line_join, [Integer]],
-          ML: [:miter_limit, [Numeric]],
-          CA: [:stroke_alpha, [Numeric]],
-          ca: [:fill_alpha, [Numeric]],
-          AIS: [:alpha_is_shape, BOOLEAN],
-          TK: [:text_knockout, BOOLEAN],
-        }.freeze
+        # GLOBAL READ-ONLY: built once, deep-frozen and shareable, so every
+        # Ractor reads the same catalogue (an unshareable constant raises
+        # Ractor::IsolationError in a worker Ractor).
+        EXTGSTATE_SCALARS = Ractor.make_shareable(
+          {
+            LW: [:line_width, [Numeric]],
+            LC: [:line_cap, [Integer]],
+            LJ: [:line_join, [Integer]],
+            ML: [:miter_limit, [Numeric]],
+            CA: [:stroke_alpha, [Numeric]],
+            ca: [:fill_alpha, [Numeric]],
+            AIS: [:alpha_is_shape, BOOLEAN],
+            TK: [:text_knockout, BOOLEAN],
+          }
+        )
 
         SHADING_CLASSES = {
           1 => Eikogram::Pdf::Model::Type::ShadingType1, 2 => Eikogram::Pdf::Model::Type::ShadingType2,

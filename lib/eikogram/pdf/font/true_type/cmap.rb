@@ -19,16 +19,20 @@ module Eikogram
         class Cmap
           attr_reader :subtable_offset, :platform_id, :encoding_id, :format
 
-          PREFERRED_SUBTABLES = [
-            [3, 12], # Windows Unicode full repertoire
-            [0, 6],  # Unicode full (format 12-style)
-            [0, 4],  # Unicode 2.0+ BMP
-            [3, 1],  # Windows BMP
-            [0, 0],  # Unicode 1.0
-            [0, 1],  # Unicode 1.1
-            [0, 2],  # Unicode 2.0 (no format declared)
-            [0, 3], # Unicode 2.0+ BMP
-          ].freeze
+          # GLOBAL READ-ONLY: the subtable preference order, deep-frozen and
+          # shareable (a worker Ractor embedding a TrueType font reads it).
+          PREFERRED_SUBTABLES = Ractor.make_shareable(
+            [
+              [3, 12], # Windows Unicode full repertoire
+              [0, 6],  # Unicode full (format 12-style)
+              [0, 4],  # Unicode 2.0+ BMP
+              [3, 1],  # Windows BMP
+              [0, 0],  # Unicode 1.0
+              [0, 1],  # Unicode 1.1
+              [0, 2],  # Unicode 2.0 (no format declared)
+              [0, 3],  # Unicode 2.0+ BMP
+            ]
+          )
           private_constant :PREFERRED_SUBTABLES
 
           def initialize(data)

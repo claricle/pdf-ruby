@@ -18,7 +18,7 @@ module Eikogram
       # Tagged-element types follow ICC.1:2022 §10 (multiLocalizedUnicodeType
       # for desc, XYZType for colorants, curveType for TRCs).
       module DefaultProfile
-        SRGB_SIGNATURE = "acsp".b
+        SRGB_SIGNATURE = "acsp".b.freeze # GLOBAL READ-ONLY: `.b` makes a fresh mutable String
         ICC_VERSION_V4 = [0x04, 0x40, 0x00, 0x00].freeze
 
         module_function

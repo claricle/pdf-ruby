@@ -23,12 +23,16 @@ module Eikogram
         # Loaded from data/eikogram/pdf/layout/hyphenation_en.txt so the
         # patterns stay reviewable; falls back to an empty list if the
         # data file is missing.
-        PATTERNS_EN = begin
-          path = File.expand_path("../../../../data/eikogram/pdf/layout/hyphenation_en.txt", __dir__)
-          File.exist?(path) ? File.readlines(path, chomp: true).reject(&:empty?) : []
-        rescue StandardError
-          []
-        end.freeze
+        # GLOBAL READ-ONLY: loaded once while the library loads, then
+        # deep-frozen and shareable, so every Ractor reads the same patterns.
+        PATTERNS_EN = Ractor.make_shareable(
+          begin
+            path = File.expand_path("../../../../data/eikogram/pdf/layout/hyphenation_en.txt", __dir__)
+            File.exist?(path) ? File.readlines(path, chomp: true).reject(&:empty?) : []
+          rescue StandardError
+            []
+          end
+        )
 
         module_function
 

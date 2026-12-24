@@ -7,7 +7,7 @@ module Eikogram
       module PdfUA
         module_function
 
-        RULESET = RuleSet.new("PDF/UA-1").tap do |rs|
+        RULESET = RuleSet.build("PDF/UA-1") do |rs|
           rs.register(Rule.new(
                         id: "ua-1",
                         description: "StructTreeRoot required",

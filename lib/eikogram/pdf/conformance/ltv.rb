@@ -17,7 +17,7 @@ module Eikogram
       module Ltv
         module_function
 
-        RULESET = RuleSet.new("LTV").tap do |rs|
+        RULESET = RuleSet.build("LTV") do |rs|
           rs.register(Rule.new(
                         id: "ltv-1",
                         description: "/DSS dictionary required for LTV",

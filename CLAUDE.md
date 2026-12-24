@@ -53,6 +53,11 @@ Every piece of class-level state is exactly one of:
 
 Registries are both halves: `Eikogram::Pdf.context.registry(:name)` is the mutable per-Ractor table, and the main Ractor publishes a shareable snapshot of it on every write (`Context.publish_registry`), so a worker Ractor starts from a copy of what the library registered while it loaded. Anything registered *inside* a worker stays there. Adding a registry = one `REGISTRY = :symbol` private constant in the owning module plus `Eikogram::Pdf.context.registry(REGISTRY)`; never reintroduce `@registry ||= {}`.
 
+Two rules the deep audit (#178) added:
+
+- A constant table is GLOBAL READ-ONLY only when it is `Ractor.make_shareable(...)` — `.freeze` on a Hash/Array leaves its nested arrays, hashes, strings and lambdas mutable, so a worker Ractor reading it raises `Ractor::IsolationError`. Built-in conformance profiles are built with `Conformance::RuleSet.build(name) { |rs| ... }`, which registers the rules once and then makes the rule set shareable; a profile an application composes itself is `RuleSet.new` (mutable, never shared).
+- Never `define_method` with a block: the block is an unshareable Proc, and Ruby refuses to call the method from a worker Ractor ("defined with an un-shareable Proc in a different Ractor"). Write the plain `def`s (`Document::Metadata`, `Document::Info`, `Layout::Style`).
+
 `spec/eikogram/pdf/ractor_spec.rb` runs the flagged operations inside `Ractor.new` and asserts both halves.
 
 ### Autoload rule

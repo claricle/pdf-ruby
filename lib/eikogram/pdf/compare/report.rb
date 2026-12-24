@@ -5,7 +5,8 @@ module Eikogram
     module Compare
       # Result of comparing two PDFs. Immutable value object.
       class Report
-        EMPTY_DIFF = { added: [], removed: [], common: [], changed: [] }.freeze
+        # GLOBAL READ-ONLY: the empty diff handed to every Ractor.
+        EMPTY_DIFF = Ractor.make_shareable({ added: [], removed: [], common: [], changed: [] })
 
         attr_reader :page_count_delta, :per_page_text_diffs,
                     :font_diff, :color_space_diff, :xobject_diff, :image_count_delta,

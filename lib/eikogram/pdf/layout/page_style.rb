@@ -12,14 +12,16 @@ module Eikogram
       class PageStyle
         attr_reader :name, :page_size, :orientation, :margin, :next_style, :block
 
-        PAGE_SIZES = {
-          A4: [595.28, 841.89],
-          A3: [841.89, 1190.55],
-          A5: [419.53, 595.28],
-          Letter: [612.0, 792.0],
-          Legal: [612.0, 1008.0],
-          Tabloid: [792.0, 1224.0],
-        }.freeze
+        PAGE_SIZES = Ractor.make_shareable(
+          {
+            A4: [595.28, 841.89],
+            A3: [841.89, 1190.55],
+            A5: [419.53, 595.28],
+            Letter: [612.0, 792.0],
+            Legal: [612.0, 1008.0],
+            Tabloid: [792.0, 1224.0],
+          }
+        )
 
         def initialize(name:, page_size: :A4, orientation: :portrait,
                        margin: 36, next_style: nil, &block)

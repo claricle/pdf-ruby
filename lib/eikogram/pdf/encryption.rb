@@ -38,11 +38,13 @@ module Eikogram
       # Crypt-filter entries a V4 /Encrypt dict must carry when the
       # cipher is AES-128: absent StmF/StrF default to Identity
       # (s7.6.3.2 Table 21), leaving the ciphertext unreadable.
-      V4_AESV2_FILTERS = {
-        CF: { StdCF: { CFM: :AESV2, Length: 16 } },
-        StmF: :StdCF,
-        StrF: :StdCF,
-      }.freeze
+      V4_AESV2_FILTERS = Ractor.make_shareable(
+        {
+          CF: { StdCF: { CFM: :AESV2, Length: 16 } },
+          StmF: :StdCF,
+          StrF: :StdCF,
+        }
+      )
 
       def v4_crypt_filters(v)
         v == 4 ? V4_AESV2_FILTERS : {}

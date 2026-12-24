@@ -20,7 +20,7 @@ module Eikogram
       module PdfVT
         module_function
 
-        SHARED = RuleSet.new("PDF/VT-shared").tap do |rs|
+        SHARED = RuleSet.build("PDF/VT-shared") do |rs|
           rs.register(Rule.new(
                         id: "vt-1",
                         description: "/MarkInfo /Marked true required",
@@ -96,11 +96,11 @@ module Eikogram
                       ))
         end
 
-        VT1 = RuleSet.new("PDF/VT-1").tap do |rs|
+        VT1 = RuleSet.build("PDF/VT-1") do |rs|
           SHARED.rules.each { |r| rs.register(r) }
         end
 
-        VT2 = RuleSet.new("PDF/VT-2").tap do |rs|
+        VT2 = RuleSet.build("PDF/VT-2") do |rs|
           SHARED.rules.each { |r| rs.register(r) }
           rs.register(Rule.new(
                         id: "vt2-1",

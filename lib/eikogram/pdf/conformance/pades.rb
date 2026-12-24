@@ -20,7 +20,7 @@ module Eikogram
 
         module_function
 
-        SHARED = RuleSet.new("PAdES-shared").tap do |rs|
+        SHARED = RuleSet.build("PAdES-shared") do |rs|
           rs.register(Rule.new(
                         id: "pades-1",
                         description: "At least one signature field must be present",
@@ -40,7 +40,7 @@ module Eikogram
                       ))
         end
 
-        BB = RuleSet.new("PAdES-B-B").tap do |rs|
+        BB = RuleSet.build("PAdES-B-B") do |rs|
           SHARED.rules.each { |r| rs.register(r) }
           rs.register(Rule.new(
                         id: "bb-1",
@@ -69,7 +69,7 @@ module Eikogram
                       ))
         end
 
-        BT = RuleSet.new("PAdES-B-T").tap do |rs|
+        BT = RuleSet.build("PAdES-B-T") do |rs|
           BB.rules.each { |r| rs.register(r) }
           rs.register(Rule.new(
                         id: "bt-1",
@@ -102,7 +102,7 @@ module Eikogram
                       ))
         end
 
-        BLT = RuleSet.new("PAdES-B-LT").tap do |rs|
+        BLT = RuleSet.build("PAdES-B-LT") do |rs|
           BT.rules.each { |r| rs.register(r) }
           rs.register(Rule.new(
                         id: "blt-1",
@@ -123,7 +123,7 @@ module Eikogram
                       ))
         end
 
-        BLTA = RuleSet.new("PAdES-B-LTA").tap do |rs|
+        BLTA = RuleSet.build("PAdES-B-LTA") do |rs|
           BLT.rules.each { |r| rs.register(r) }
           rs.register(Rule.new(
                         id: "blta-1",

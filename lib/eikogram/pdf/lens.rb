@@ -7,18 +7,25 @@ module Eikogram
     # Conformance::PdfA.profiles.fetch(:a2b). Without it, only parsing and
     # structural validation run. Warnings alone do not invalidate a report.
     class Lens
+      # Ruby 3.4 made `require` usable inside a worker Ractor.
+      WORKER_REQUIRE = (RUBY_VERSION.split(".").map(&:to_i) <=> [3, 4]) >= 0
+      private_constant :WORKER_REQUIRE
+
+      LENS_CORE_REQUIRED = 'Eikogram::Pdf::Lens requires the optional lens_core gem; add gem "lens_core", ' \
+                           'github: "claricle/lens_core", branch: "main" to your Gemfile'
+      private_constant :LENS_CORE_REQUIRED
+
       def self.validate(input, profile: nil)
         new(profile: profile).validate(input)
       end
 
       def initialize(profile: nil)
-        require "lens_core"
+        require_lens_core
         @profile = profile
       rescue LoadError => e
         raise unless e.path == "lens_core"
 
-        raise LoadError, 'Eikogram::Pdf::Lens requires the optional lens_core gem; add gem "lens_core", ' \
-                         'github: "claricle/lens_core", branch: "main" to your Gemfile'
+        raise LoadError, LENS_CORE_REQUIRED
       end
 
       def validate(input)
@@ -31,6 +38,20 @@ module Eikogram
       end
 
       private
+
+      # `require` raises in a worker Ractor before Ruby 3.4 (RubyGems'
+      # activation monitor is unshareable), so a worker on those rubies
+      # relies on the main Ractor having loaded lens_core first; from 3.4
+      # on the worker requires it itself.
+      def require_lens_core
+        if Ractor.current != Ractor.main && !WORKER_REQUIRE
+          raise LoadError, LENS_CORE_REQUIRED unless defined?(LensCore::Report)
+
+          return
+        end
+
+        require "lens_core"
+      end
 
       def collect_diagnostics(input)
         diagnostics = []

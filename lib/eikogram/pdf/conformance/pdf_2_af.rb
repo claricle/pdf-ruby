@@ -23,7 +23,7 @@ module Eikogram
 
         module_function
 
-        RULESET = RuleSet.new("PDF 2.0 AF").tap do |rs|
+        RULESET = RuleSet.build("PDF 2.0 AF") do |rs|
           rs.register(Rule.new(
                         id: "af-1",
                         description: "/AF entries must declare AFRelationship",

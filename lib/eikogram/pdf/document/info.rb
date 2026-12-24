@@ -14,24 +14,27 @@ module Eikogram
           @document = document
         end
 
-        FIELD_MAP = {
-          title: :Title,
-          author: :Author,
-          subject: :Subject,
-          keywords: :Keywords,
-          creator: :Creator,
-          producer: :Producer,
-        }.freeze
+        # The /Info fields are plain methods on purpose. A method defined by
+        # `define_method` carries the defining block as an unshareable Proc,
+        # and Ruby refuses to call it from a worker Ractor ("defined with an
+        # un-shareable Proc in a different Ractor").
+        def title; info_dict[:Title]; end
+        def title=(value); set_info_field(:Title, value); end
 
-        FIELD_MAP.each do |method_name, pdf_key|
-          define_method(method_name) do
-            info_dict[pdf_key]
-          end
+        def author; info_dict[:Author]; end
+        def author=(value); set_info_field(:Author, value); end
 
-          define_method("#{method_name}=") do |value|
-            set_info_field(pdf_key, value)
-          end
-        end
+        def subject; info_dict[:Subject]; end
+        def subject=(value); set_info_field(:Subject, value); end
+
+        def keywords; info_dict[:Keywords]; end
+        def keywords=(value); set_info_field(:Keywords, value); end
+
+        def creator; info_dict[:Creator]; end
+        def creator=(value); set_info_field(:Creator, value); end
+
+        def producer; info_dict[:Producer]; end
+        def producer=(value); set_info_field(:Producer, value); end
 
         def creation_date
           info_dict[:CreationDate]

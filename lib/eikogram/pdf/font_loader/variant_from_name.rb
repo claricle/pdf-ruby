@@ -4,11 +4,13 @@ module Eikogram
   module Pdf
     module FontLoader
       module VariantFromName
-        BASE_MAP = {
-          "Helvetica" => %w[Helvetica Helvetica-Bold Helvetica-Oblique Helvetica-BoldOblique],
-          "Times" => %w[Times-Roman Times-Bold Times-Italic Times-BoldItalic],
-          "Courier" => %w[Courier Courier-Bold Courier-Oblique Courier-BoldOblique],
-        }.freeze
+        BASE_MAP = Ractor.make_shareable(
+          {
+            "Helvetica" => %w[Helvetica Helvetica-Bold Helvetica-Oblique Helvetica-BoldOblique],
+            "Times" => %w[Times-Roman Times-Bold Times-Italic Times-BoldItalic],
+            "Courier" => %w[Courier Courier-Bold Courier-Oblique Courier-BoldOblique],
+          }
+        )
 
         module_function
 

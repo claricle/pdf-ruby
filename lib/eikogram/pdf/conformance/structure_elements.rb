@@ -25,22 +25,31 @@ module Eikogram
           Annot
         ].freeze
 
+        # GLOBAL READ-ONLY tables: built once while the library loads,
+        # deep-frozen and shareable, so every Ractor reads the same
+        # structure-type rules (an unshareable constant raises
+        # Ractor::IsolationError in a worker Ractor).
+
         # Map of structure type → expected child types (nil = any).
-        EXPECTED_CHILDREN = {
-          L: [:LI],
-          LI: [:Lbl, :LBody],
-          Table: [:THead, :TBody, :TFoot, :TR],
-          TR: [:TH, :TD],
-          Ruby: [:RB, :RT, :RP],
-          Warichu: [:WT, :WP],
-          TOC: [:TOCI],
-        }.freeze
+        EXPECTED_CHILDREN = Ractor.make_shareable(
+          {
+            L: [:LI],
+            LI: [:Lbl, :LBody],
+            Table: [:THead, :TBody, :TFoot, :TR],
+            TR: [:TH, :TD],
+            Ruby: [:RB, :RT, :RP],
+            Warichu: [:WT, :WP],
+            TOC: [:TOCI],
+          }
+        )
 
         # Map of structure type → required attributes (besides /S).
-        REQUIRED_ATTRIBUTES = {
-          Figure: [:Alt, :ActualText], # at least one required
-          Formula: [:Alt, :ActualText], # at least one required
-        }.freeze
+        REQUIRED_ATTRIBUTES = Ractor.make_shareable(
+          {
+            Figure: [:Alt, :ActualText], # at least one required
+            Formula: [:Alt, :ActualText], # at least one required
+          }
+        )
 
         class << self
           def standard_types
