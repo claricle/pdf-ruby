@@ -60,6 +60,7 @@ RSpec.describe "Eikogram::Pdf context architecture" do
       Eikogram::Pdf::Font::GlyphList::TABLE,
       Eikogram::Pdf::Font::Encoding::StandardEncoding::GLYPH_NAMES,
       Eikogram::Pdf::Font::Encoding::StandardEncoding::TABLE,
+      Eikogram::Pdf::Font::TrueType::Cmap.const_get(:PREFERRED_SUBTABLES, false),
       Eikogram::Pdf::FontLoader::VariantFromName::BASE_MAP,
       Eikogram::Pdf::FontResolver::DEFAULT_SEARCH_PATHS,
       Eikogram::Pdf::Layout::Style::PRESETS,
