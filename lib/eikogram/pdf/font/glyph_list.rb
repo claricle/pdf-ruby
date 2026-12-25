@@ -28,24 +28,39 @@ module Eikogram
             text.each_line.with_object({}) do |line, h|
               next if line.start_with?("#")
 
-              parts = line.strip.split(";")
-              next unless parts.length >= 2
+              # Only the line ending is removed, and the value is everything
+              # after the first semicolon, verbatim: the value is the glyph
+              # itself, and for "space; ", "controlCR;\r" or "semicolon;;"
+              # that is a whitespace or punctuation character.
+              bare = line.delete_suffix("\n")
+              semicolon = bare.index(";")
+              next unless semicolon
 
-              name = parts[0]
-              value = parts[1]
+              name = bare[0...semicolon]
+              value = bare[(semicolon + 1)..]
+              # A literal newline cannot sit inside a line, so the one glyph
+              # whose value is the line terminator itself ("controlLF;")
+              # ends its line at the semicolon.
+              value = "\n" if value.empty? && line.end_with?("\n")
               # Glyphlist files come in two formats: Adobe's canonical
-              # ("2013 2014" — hex codepoints space-separated) and
-              # repackagings that use literal Unicode ("–"). Detect by
-              # whether the value is all-hex.
-              h[name] = if !value.empty? && value.match?(/\A[0-9A-Fa-f ]+\z/)
-                          unicodes = value.split.map { |hex| hex.to_i(16) }
-                          unicodes.map { |cp| [cp].pack("U") }.join
+              # ("2013 2014" — four-hex-digit codepoints, space-separated)
+              # and repackagings that use literal Unicode ("–", and the
+              # single-letter glyph names "B;B"). Only the canonical fields
+              # are codepoints: a one- or two-character value is a literal,
+              # never 0x0B.
+              h[name] = if value.match?(CODEPOINTS)
+                          value.split.map { |hex| [hex.to_i(16)].pack("U") }.join
                         else
                           value
                         end
             end
           end
         end
+
+        # GLOBAL READ-ONLY: Adobe's canonical codepoint fields -- four to six
+        # hex digits each, space-separated -- frozen so every Ractor reads
+        # the same pattern.
+        CODEPOINTS = Ractor.make_shareable(/\A[0-9A-Fa-f]{4,6}(?: [0-9A-Fa-f]{4,6})*\z/)
 
         # GLOBAL READ-ONLY: parsed once when this file loads, deep-frozen and
         # shareable, so every Ractor reads the same table. Nothing ever
