@@ -67,8 +67,10 @@ module Eikogram
         # writes it — a later write is a bug.
         TABLE = begin
           path = File.join(Eikogram::Pdf::DataDir.root, "glyphlist.txt")
+          # Read as bytes: a text-mode read turns the controlCR glyph's own CR
+          # into an LF on Windows, and the values are the glyphs themselves.
           raw = if File.exist?(path)
-                  parse(File.read(path, encoding: "UTF-8"))
+                  parse(File.binread(path).force_encoding(Encoding::UTF_8))
                 else
                   {}
                 end
