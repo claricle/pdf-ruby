@@ -77,6 +77,15 @@ All notable changes to the eikogram-pdf gem will be documented in this file.
 * Serialize finite floats as plain decimal PDF numbers, preserving their
   values without exponent notation in coordinates, transforms and curve
   controls.
+* `Font::GlyphList` reads the shipped Adobe Glyph List correctly (#184): the
+  format detector took every all-hex value for a codepoint, so the twelve
+  single-letter glyph names resolved to control characters (`B` → U+000B,
+  `A` → U+000A) and the digit names to control characters too (`eight` →
+  U+0008). Only Adobe's canonical four-to-six-digit codepoint fields are
+  parsed as codepoints now; a literal value is taken verbatim after the
+  semicolon, so the whitespace and semicolon glyphs (`space`, `controlLF`,
+  `controlCR`, `controlHT`, `controlFF`, `controlVT`, `semicolon`) are in
+  the table instead of being dropped.
 
 ## [0.8.11] — 2026-08-31
 
