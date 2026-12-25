@@ -258,6 +258,31 @@ RSpec.describe Eikogram::Pdf::Lens do
     end
   end
 
+  it "accepts a /MediaBox inherited through an intermediate /Pages node" do
+    page = document.pages.first
+    root = document.pages.pages_root
+    root.value[:MediaBox] = page.value.delete(:MediaBox)
+    child = document.add({ Type: :Pages, Parent: root.ref, Kids: [page.ref], Count: 1 })
+    root.value[:Kids] = [child.ref]
+    page.value[:Parent] = child.ref
+
+    report = described_class.validate(pdf)
+
+    expect(report.valid).to be(true)
+    expect(report.diagnostics).to be_empty
+  end
+
+  it "reports a missing /MediaBox when /Parent points back to the page" do
+    page = document.pages.first
+    page.value.delete(:MediaBox)
+    page.value[:Parent] = page.ref
+
+    report = Timeout.timeout(2) { described_class.validate(pdf) }
+
+    expect(report.valid).to be(false)
+    expect(report.diagnostics.map(&:message)).to include("Page #{page.oid} has no /MediaBox")
+  end
+
   it "maps each structural error and its object number" do
     page_oid = document.pages.first.oid
     document.add({ Missing: Eikogram::Pdf::Model::Reference.new(999, 0) })

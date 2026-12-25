@@ -206,13 +206,14 @@ module Eikogram
 
           def inheritable(key)
             cur = self
-            while cur
+            seen = Set.new
+            while cur.is_a?(Eikogram::Pdf::Model::Cos::Dictionary)
               val = cur.value[key]
               return val unless val.nil?
 
               parent_ref = cur.value[:Parent]
               return nil unless parent_ref.is_a?(Eikogram::Pdf::Model::Reference)
-              return nil unless document
+              return nil unless document && seen.add?(parent_ref.oid)
 
               cur = document.object(parent_ref)
             end

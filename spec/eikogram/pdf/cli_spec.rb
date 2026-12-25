@@ -90,6 +90,19 @@ RSpec.describe "eikogram-pdf CLI" do
       expect(out).to match(/^VALID:/)
     end
 
+    it "accepts a page that inherits /MediaBox from /Pages" do
+      doc = Eikogram::Pdf::Document.new
+      page = doc.pages.add
+      page.value.delete(:MediaBox)
+      doc.pages.pages_root.value[:MediaBox] = [0, 0, 100, 100]
+      doc.write(path)
+
+      out, status = run_cli("lint", path)
+
+      expect(status.exitstatus).to eq(0)
+      expect(out).to match(/^VALID:/)
+    end
+
     it "reports a broken PDF in human format and exits 1" do
       break_xref(path)
       out, status = run_cli("lint", path, "--format", "human", "--profile", "ua")
