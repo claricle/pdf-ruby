@@ -70,7 +70,7 @@ module Eikogram
           # Read as bytes: a text-mode read turns the controlCR glyph's own CR
           # into an LF on Windows, and the values are the glyphs themselves.
           raw = if File.exist?(path)
-                  parse(File.binread(path).force_encoding(Encoding::UTF_8))
+                  parse(File.binread(path).force_encoding("UTF-8"))
                 else
                   {}
                 end
